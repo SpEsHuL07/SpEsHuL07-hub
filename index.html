@@ -1,0 +1,2856 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>SpEsHuL07 Hub</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Admin Control Center & GitHub Global Sync Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md opacity-0 transition-opacity duration-300">
+    <div class="bg-white dark:bg-[#150e2b] w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden border border-purple-300 dark:border-violet-500/35 flex flex-col max-h-[92vh]">
+      
+      <!-- Modal Top Bar -->
+      <div class="px-5 py-4 border-b border-purple-200/80 dark:border-violet-500/20 flex justify-between items-center bg-purple-50/80 dark:bg-[#100a22]">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-violet-600 text-white uppercase">ADMIN</span>
+          <h3 class="font-mono text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">SpEsHuL07 Hub Control Center</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="admin-lock-btn" onclick="lockAdmin()" class="hidden font-mono text-[11px] font-bold px-2.5 py-1 rounded border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20">
+            LOCK
+          </button>
+          <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-2xl leading-none px-1">&times;</button>
+        </div>
+      </div>
+
+      <!-- Step A: PIN Unlock Screen -->
+      <div id="admin-login-view" class="p-6 sm:p-10 max-w-md mx-auto w-full text-center space-y-5 my-auto">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-2xl">🔐</div>
+        <div class="space-y-1.5">
+          <h4 class="text-xl font-black text-slate-900 dark:text-white">Unlock Admin Mode</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Enter your Admin PIN to edit profile info, CS2 config, physical game shelf, or push updates directly to GitHub for all visitors.
+          </p>
+        </div>
+        <form onsubmit="unlockAdmin(event)" class="space-y-3">
+          <input type="password" id="admin-pin-input" placeholder="Enter PIN "
+                 class="w-full px-4 py-2.5 rounded-xl bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/30 font-mono text-sm text-center tracking-widest focus:border-violet-500 focus:outline-none">
+          <div id="admin-login-error" class="hidden font-mono text-xs text-rose-500 font-bold">INCORRECT PIN</div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-mono text-xs font-bold uppercase tracking-widest shadow-lg shadow-violet-600/25 hover:opacity-95 transition-opacity">
+            Unlock Panel
+          </button>
+        </form>
+        <p class="font-mono text-[11px] text-slate-400">
+          Global writes are protected by your personal GitHub Access Token.
+        </p>
+      </div>
+
+      <!-- Step B: Unlocked Admin Dashboard -->
+      <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col overflow-hidden">
+        
+        <!-- Tabs Navigation -->
+        <div class="px-5 pt-3 border-b border-purple-200/80 dark:border-violet-500/20 flex flex-wrap gap-2 bg-white/50 dark:bg-[#120b26] font-mono text-xs font-bold">
+          <button onclick="switchAdminTab('github')" id="admin-tab-btn-github" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-violet-500 text-violet-600 dark:text-violet-300 bg-violet-500/10">
+            1. GitHub Sync
+          </button>
+          <button onclick="switchAdminTab('profile')" id="admin-tab-btn-profile" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            2. Profile & Setup
+          </button>
+          <button onclick="switchAdminTab('cs2')" id="admin-tab-btn-cs2" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            3. CS2 Config
+          </button>
+          <button onclick="switchAdminTab('library')" id="admin-tab-btn-library" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            4. Game Vault
+          </button>
+          <button onclick="switchAdminTab('consoles')" id="admin-tab-btn-consoles" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            5. Console Notes
+          </button>
+        </div>
+
+        <!-- Scrollable Tab Body -->
+        <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+
+          <!-- TAB 1: GITHUB GLOBAL SYNC -->
+          <div id="admin-tab-github" class="admin-tab-panel space-y-5">
+            <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-1.5">
+              <div class="font-mono text-xs font-bold text-violet-600 dark:text-violet-300 uppercase">How Global GitHub Saving Works</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. Your GitHub token stays strictly in your own browser storage and is never committed.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB USERNAME / OWNER</label>
+                <input type="text" id="gh-owner" placeholder="e.g. SpEsHuL07"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REPOSITORY NAME</label>
+                <input type="text" id="gh-repo" placeholder="e.g. speshul07-hub"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BRANCH</label>
+                <input type="text" id="gh-branch" value="main" placeholder="main"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">JSON FILE PATH IN REPO</label>
+                <input type="text" id="gh-path" value="hub-data.json" placeholder="hub-data.json"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB FINE-GRAINED TOKEN (CONTENTS: READ &amp; WRITE)</label>
+                <input type="password" id="gh-token" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN (SAVED IN HUB-DATA.JSON)</label>
+                <input type="text" id="adm-new-pin" placeholder="0707"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="button" onclick="saveGitHubConfigOnly()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
+                  Save Repo Settings
+                </button>
+                <button type="button" onclick="testGitHubConnection()" class="px-3.5 py-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-500 font-bold hover:bg-emerald-500/20">
+                  Test Repo
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-purple-200/70 dark:border-violet-500/15 flex flex-wrap items-center gap-3 font-mono text-xs">
+              <button type="button" onclick="downloadHubDataJson()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
+                ⬇ Download hub-data.json
+              </button>
+              <button type="button" onclick="pullFromGitHubNow()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
+                ↻ Pull Latest from GitHub
+              </button>
+              <button type="button" onclick="resetAllToDefaults()" class="px-3.5 py-2 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-bold ml-auto">
+                Reset Defaults
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 2: PROFILE & DAILY SETUP -->
+          <div id="admin-tab-profile" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LOCATION BADGE</label>
+                <input type="text" id="adm-location" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LANGUAGES</label>
+                <input type="text" id="adm-langs" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BIO</label>
+                <textarea id="adm-bio" rows="3" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 font-sans text-sm"></textarea>
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MAIN RIG</label>
+                <input type="text" id="adm-rig" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LAPTOP</label>
+                <input type="text" id="adm-laptop" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">WORKBENCH</label>
+                <input type="text" id="adm-workbench" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CURRENT RIDE</label>
+                <input type="text" id="adm-ride" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CS2 KIT STATUS</label>
+                <input type="text" id="adm-kit" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM URL</label>
+                <input type="text" id="adm-steam" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SNAPCHAT URL</label>
+                <input type="text" id="adm-snapchat" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">INSTAGRAM URL</label>
+                <input type="text" id="adm-instagram" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD PROFILE URL</label>
+                <input type="text" id="adm-discord" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD SERVER INVITE URL</label>
+                <input type="text" id="adm-server" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: CS2 CONFIG & FALLBACK -->
+          <div id="admin-tab-cs2" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CROSSHAIR SHARE CODE</label>
+                <input type="text" id="adm-cs2-crosshair" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MOUSE DPI</label>
+                <input type="text" id="adm-cs2-dpi" placeholder="800" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">IN-GAME SENSITIVITY</label>
+                <input type="text" id="adm-cs2-sens" placeholder="1.15" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ZOOM SENSITIVITY</label>
+                <input type="text" id="adm-cs2-zoom" placeholder="1.00" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">RESOLUTION</label>
+                <input type="text" id="adm-cs2-res" placeholder="1440x1080 (4:3 Stretched)" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM LAUNCH OPTIONS</label>
+                <input type="text" id="adm-cs2-launch" placeholder="-novid -high -freq 165" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">VIEWMODEL &amp; CONSOLE BINDS</label>
+                <textarea id="adm-cs2-viewmodel" rows="3" placeholder="viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25"></textarea>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MANUAL PREMIER RATING FALLBACK (OPTIONAL)</label>
+                <input type="text" id="adm-cs2-premier-fallback" placeholder="Leave blank to use live Leetify/API telemetry" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: PHYSICAL GAME VAULT MANAGER -->
+          <div id="admin-tab-library" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-purple-200 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#0e091d]">
+              <input type="text" id="adm-new-game-title" placeholder="Game Title (e.g. Red Dead Redemption 2)" class="sm:col-span-6 px-3 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+              <select id="adm-new-game-console" class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+                <option value="ps4">PS4</option>
+                <option value="ps3">PS3</option>
+                <option value="psp">PSP</option>
+                <option value="xbox">Xbox 360</option>
+                <option value="xbox_one">Xbox One</option>
+                <option value="xbox_series">Xbox Series X</option>
+                <option value="switch">Switch</option>
+                <option value="wii">Wii</option>
+                <option value="3ds">3DS</option>
+                <option value="dsi">DSi</option>
+              </select>
+              <select id="adm-new-game-condition" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+                <option value="CIB">CIB</option>
+                <option value="Loose">Loose</option>
+                <option value="Boxed">Boxed</option>
+              </select>
+              <button type="button" onclick="adminAddGame()" class="sm:col-span-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                +
+              </button>
+            </div>
+
+            <div id="adm-games-list" class="divide-y divide-purple-200/70 dark:divide-violet-500/15 border border-purple-200 dark:border-violet-500/25 rounded-xl overflow-hidden max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <!-- TAB 5: CONSOLE NOTES / SUBTITLES -->
+          <div id="admin-tab-consoles" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <p class="text-slate-500 dark:text-slate-400">Quick-edit firmware subtitles &amp; hardware notes for any console guide:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SELECT SYSTEM</label>
+                <select id="adm-console-select" onchange="loadConsoleIntoAdminEditor()" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+                  <option value="switch_oled">Switch OLED</option>
+                  <option value="switch_v1">Switch V1</option>
+                  <option value="ps3">PlayStation 3</option>
+                  <option value="xbox">Xbox 360 (Fat)</option>
+                  <option value="wii">Nintendo Wii</option>
+                  <option value="3ds">Nintendo 3DS / 2DS XL</option>
+                  <option value="psp">PlayStation Portable</option>
+                  <option value="dsi">Nintendo DSi</option>
+                  <option value="ps4">PlayStation 4</option>
+                  <option value="xbox_series">Xbox Series X</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">FIRMWARE / SUBTITLE</label>
+                <input type="text" id="adm-console-subtitle" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REQUIRED HARDWARE (COMMA-SEPARATED)</label>
+                <input type="text" id="adm-console-materials" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+            <button type="button" onclick="applyConsoleAdminEdit()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
+              Apply Console Edit to Draft
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Sticky Footer Action Bar -->
+        <div class="px-5 py-4 border-t border-purple-200/80 dark:border-violet-500/20 bg-purple-50/90 dark:bg-[#100a22] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="admin-save-status" class="font-mono text-xs text-slate-500 dark:text-violet-300/80 truncate">
+            READY • EDIT ANY TAB &amp; PUSH TO GITHUB
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs shrink-0">
+            <button type="button" onclick="saveAdminDraftLocally()" class="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-violet-500/30 bg-white dark:bg-[#191132] hover:border-violet-400 font-bold">
+              Preview Locally
+            </button>
+            <button type="button" id="btn-push-github" onclick="saveAndPushToGitHub()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-bold uppercase tracking-wider shadow-lg shadow-violet-600/30 hover:opacity-95 transition-opacity">
+              🚀 Save &amp; Push to GitHub
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            sky: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+              950: '#2e1065'
+            }
+          },
+          fontFamily: {
+            sans: ['Bricolage Grotesque', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['DM Mono', 'JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Purplish atmospheric HUD background */
+    .bg-hud-grid {
+      background-color: #f4effc;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -5%, rgba(139, 92, 246, 0.12), transparent 70%),
+        radial-gradient(rgba(109, 40, 217, 0.13) 1.25px, transparent 1.25px);
+      background-size: 100% 100%, 24px 24px;
+    }
+    .dark .bg-hud-grid {
+      background-color: #0e091d;
+      background-image:
+        radial-gradient(ellipse 85% 50% at 50% -8%, rgba(139, 92, 246, 0.25), transparent 68%),
+        radial-gradient(circle at 88% 24%, rgba(168, 85, 247, 0.11), transparent 50%),
+        radial-gradient(circle at 12% 78%, rgba(124, 58, 237, 0.09), transparent 55%),
+        radial-gradient(rgba(196, 181, 253, 0.13) 1.25px, transparent 1.25px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+    }
+
+    /* Subtle purple-tinted custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(139, 92, 246, 0.05);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(167, 139, 250, 0.45);
+    }
+
+    .console-img {
+      filter: drop-shadow(0px 8px 16px rgba(10, 5, 26, 0.65));
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .console-card:hover .console-img {
+      transform: scale(1.08) translateY(-3px);
+    }
+
+    .console-card {
+      border-radius: 18px;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease, background-color 0.4s ease, box-shadow 0.4s ease;
+      cursor: pointer;
+    }
+    .console-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px -12px rgba(124, 58, 237, 0.28);
+    }
+
+    /* Boxy social icon tiles */
+    .social-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.38s ease, background-color 0.38s ease, box-shadow 0.38s ease;
+    }
+    .social-box:hover {
+      transform: translateY(-2px) scale(1.04);
+      box-shadow: 0 8px 20px -6px rgba(139, 92, 246, 0.35);
+    }
+
+    .step-circle {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      color: white;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 0.15rem;
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
+    }
+    .logic-box { border-left-width: 3px; padding: 0.875rem 1rem; margin-top: 0.75rem; border-radius: 0 10px 10px 0; }
+    .logic-success { border-color: #22c55e; background-color: rgba(34, 197, 94, 0.08); }
+    .logic-fail { border-color: #ef4444; background-color: rgba(239, 68, 68, 0.08); }
+    .logic-info { border-color: #a78bfa; background-color: rgba(139, 92, 246, 0.11); }
+    .logic-stock { border-color: #94a3b8; background-color: rgba(148, 163, 184, 0.08); }
+
+    .filter-tab { position: relative; transition: color 0.35s ease; }
+    .filter-tab.active { color: #2e1065; }
+    .dark .filter-tab.active { color: #ffffff; }
+    .filter-tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: currentColor;
+    }
+    .filter-tab[data-brand="playstation"].active { color: #3b82f6; }
+    .filter-tab[data-brand="xbox"].active { color: #22c55e; }
+    .filter-tab[data-brand="nintendo"].active { color: #ef4444; }
+    .filter-tab[data-brand="all"].active { color: #a78bfa; }
+
+    .hidden { display: none; }
+    .fade-in { animation: fadeIn 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes roulette {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-50%); }
+    }
+    .animate-roulette { animation: roulette 0.65s linear infinite; }
+    h1, h2 { letter-spacing: -0.03em; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-900 dark:text-slate-100 bg-hud-grid selection:bg-sky-500 selection:text-white">
+
+  <!-- Top Command Bar -->
+  <header class="sticky top-0 z-50 backdrop-blur-xl bg-white/80 dark:bg-[#0e091d]/85 border-b border-purple-200/80 dark:border-violet-500/20 shadow-sm shadow-purple-950/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex justify-between items-center gap-3">
+      
+      <!-- Brand & CS2 Timer -->
+      <div class="flex items-center gap-3 sm:gap-5">
+        <button onclick="openPortal()" class="flex items-center gap-2.5 group text-left">
+          <span class="relative flex h-2.5 w-2.5">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-violet-500"></span>
+          </span>
+          <span class="font-mono text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-sky-400 transition-colors duration-300">SpEsHuL07 Hub</span>
+        </button>
+        
+        <!-- CS2 Reset Pill (Desktop) -->
+        <div class="hidden lg:flex items-center gap-2 font-mono text-xs px-2.5 py-1 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400">
+          <span>⏱️</span>
+          <span id="cs2-timer-text" class="font-semibold tracking-wide">CS2 RESET: --D --H --M --S</span>
+        </div>
+      </div>
+      
+      <!-- Right Nav (Ordered: Home + 1. CS2, 2. Consoles, 3. Library) -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <button id="nav-portal" onclick="openPortal()" class="font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-violet-600 text-white dark:bg-violet-500 dark:text-white shadow-sm shadow-violet-600/30 hover:opacity-90 transition-all duration-300">
+          Home
+        </button>
+        <button id="nav-admin" onclick="openAdminModal()" title="Admin Panel & GitHub Sync" class="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 py-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20 hover:border-violet-400 transition-colors duration-300">
+          <span id="admin-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>Admin</span>
+        </button>
+        <button onclick="toggleDarkMode()" title="Toggle Theme" class="p-1.5 rounded-lg border border-purple-200 dark:border-violet-500/25 bg-white/60 dark:bg-[#191132]/70 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 transition-colors duration-300 text-sm">
+          <span id="theme-icon">☀️</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Sub-bar: CS2 Timer -->
+    <div class="lg:hidden border-t border-purple-200/60 dark:border-violet-500/15 px-4 py-1.5 flex justify-center bg-purple-100/50 dark:bg-[#140d2b]/70">
+      <div class="font-mono text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+        ⏱️ <span id="cs2-timer-text-mobile">CS2 RESET: --D --H --M --S</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Widescreen Container (16:9 / Ultrawide friendly) -->
+  <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-8 py-8 sm:py-12">
+
+    <!-- VIEW 0: EDITORIAL PERSONAL PORTAL -->
+    <div id="view-portal" class="fade-in space-y-12">
+
+      <!-- Top Personal Split Hero -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-purple-200/80 dark:border-violet-500/20 items-center">
+        
+        <!-- Left: Identity, Bio & Boxy Social Links -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500 dark:text-violet-300/75">
+            <span id="portal-location" class="px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 font-semibold">LUXEMBOURG</span>
+            <span class="text-violet-400/50">//</span>
+            <span id="portal-langs">EN • FR • TR</span>
+            <span class="text-violet-400/50">//</span>
+            <span id="lux-clock" class="text-slate-800 dark:text-violet-200 font-semibold">--:-- LUX</span>
+          </div>
+
+          <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-none">
+            SpEsHuL07<span class="text-violet-500">.</span>
+          </h1>
+
+          <p id="portal-bio" class="text-base sm:text-lg text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-2xl">
+            Gamer, console modder, and hardware tinkerer based in Luxembourg. Into PC builds, retro handhelds, 3D printing, and cars—built this spot to keep my CS2 stats, boot guides, and physical shelf in one place.
+          </p>
+
+          <!-- Boxy Social Logos Row -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <!-- Steam (Authentic Blue Gradient Tile + Official Valve Steam Piston Mark) -->
+            <a id="social-steam" href="https://steamcommunity.com/profiles/76561199036391901" target="_blank" title="Steam Profile"
+               class="social-box bg-gradient-to-b from-[#171d25] to-[#1b2838] border border-violet-400/30 hover:border-violet-400/70 shadow-md">
+              <svg viewBox="0 0 256 259" class="w-6 h-6" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="steamGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stop-color="#111D2E"/>
+                    <stop offset="21%" stop-color="#051839"/>
+                    <stop offset="41%" stop-color="#0A1B48"/>
+                    <stop offset="58%" stop-color="#132E62"/>
+                    <stop offset="74%" stop-color="#144B7E"/>
+                    <stop offset="87%" stop-color="#136497"/>
+                    <stop offset="100%" stop-color="#1387B8"/>
+                  </linearGradient>
+                </defs>
+                <path fill="url(#steamGrad)" d="M127.779 0C60.42 0 5.24 52.412 0 118.613l68.724 28.416c5.83-3.978 12.87-6.306 20.456-6.306.682 0 1.356.019 2.02.056l30.566-44.295v-.622c0-26.648 21.682-48.33 48.33-48.33 26.649 0 48.33 21.682 48.33 48.33 0 26.649-21.681 48.33-48.33 48.33-.37 0-.739-.005-1.106-.014l-43.593 31.11c.029.579.046 1.163.046 1.751 0 19.99-16.262 36.252-36.252 36.252-17.562 0-32.244-12.531-35.557-29.132L4.633 163.92C19.869 218.215 69.257 258.11 127.779 258.11c70.571 0 127.779-57.208 127.779-127.779C255.558 57.208 198.35 0 127.779 0z"/>
+                <path fill="#FFFFFF" d="M80.22 195.88l-15.72-6.501c2.783 5.814 7.648 10.692 13.987 13.314 13.702 5.667 29.461-.854 35.128-14.556 2.747-6.642 2.761-13.963.038-20.617-2.723-6.654-7.893-11.838-14.535-14.585-6.582-2.722-13.719-2.615-20.04-.175l16.245 6.718c10.107 4.18 14.912 15.764 10.732 25.871-4.18 10.107-15.764 14.912-25.871 10.732zm122.02-99.98c0-17.75-14.44-32.191-32.191-32.191-17.751 0-32.191 14.44-32.191 32.191 0 17.751 14.44 32.191 32.191 32.191 17.751 0 32.191-14.44 32.191-32.191zm-56.314-.048c0-13.332 10.807-24.139 24.139-24.139 13.332 0 24.139 10.807 24.139 24.139 0 13.332-10.807 24.139-24.139 24.139-13.332 0-24.139-10.807-24.139-24.139z"/>
+              </svg>
+            </a>
+
+            <!-- Snapchat -->
+            <a id="social-snapchat" href="https://www.snapchat.com/add/selim.ayaydinn" target="_blank" title="Snapchat"
+               class="social-box bg-[#FFFC00] border border-yellow-300/60 shadow-md">
+              <img src="https://cdn.simpleicons.org/snapchat/000000" class="w-5 h-5 object-contain" alt="Snapchat">
+            </a>
+
+            <!-- Instagram -->
+            <a id="social-instagram" href="https://www.instagram.com/selim.ayaydinn" target="_blank" title="Instagram"
+               class="social-box bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] border border-pink-400/30 shadow-md">
+              <img src="https://cdn.simpleicons.org/instagram/FFFFFF" class="w-5 h-5 object-contain" alt="Instagram">
+            </a>
+
+            <!-- Discord Profile -->
+            <a id="social-discord" href="https://discord.com/users/606544261420154890/" target="_blank" title="Discord Profile"
+               class="social-box bg-[#5865F2] border border-indigo-400/40 shadow-md">
+              <img src="https://cdn.simpleicons.org/discord/FFFFFF" class="w-5 h-5 object-contain" alt="Discord">
+            </a>
+
+            <!-- Discord Server -->
+            <a id="social-server" href="https://discord.gg/YuBapfHPTY" target="_blank" title="Join Discord Server"
+               class="h-[42px] px-4 rounded-[12px] font-mono bg-gradient-to-r from-[#5865F2] to-[#7c3aed] hover:opacity-95 text-white text-xs uppercase font-bold flex items-center justify-center transition-all duration-300 hover:-translate-y-0.5 shadow-md shadow-violet-600/25 border border-violet-400/40">
+              SERVER
+            </a>
+          </div>
+        </div>
+
+        <!-- Right: Daily Setup & Loadout -->
+        <div class="lg:col-span-5 rounded-2xl border border-purple-200/80 dark:border-violet-500/20 bg-white/75 dark:bg-[#191132]/75 backdrop-blur-md p-5 sm:p-6 shadow-sm shadow-purple-950/10 space-y-3">
+          <div class="flex items-center justify-between pb-1">
+            <span class="font-mono text-[11px] uppercase tracking-widest text-violet-600 dark:text-violet-400 font-bold">
+              // Daily Setup & Loadout
+            </span>
+            <span class="h-2 w-2 rounded-full bg-violet-500/60"></span>
+          </div>
+          
+          <div class="divide-y divide-purple-200/70 dark:divide-violet-500/15 text-sm">
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">MAIN RIG</span>
+              <span id="setup-rig" class="font-medium text-right text-slate-800 dark:text-slate-100">i7-13700F • RX 7800 XT • 32GB • 34" UW</span>
+            </div>
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">LAPTOP</span>
+              <span id="setup-laptop" class="font-medium text-right text-slate-800 dark:text-slate-100">Zenbook A14 • Snapdragon X2 Elite</span>
+            </div>
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">WORKBENCH</span>
+              <span id="setup-workbench" class="font-medium text-right text-slate-800 dark:text-slate-100">Kobra 2 Neo • 3D Printing</span>
+            </div>
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">CURRENT RIDE</span>
+              <span id="setup-ride" class="font-medium text-right text-slate-800 dark:text-slate-100">2025 Ford Puma Gen-E</span>
+            </div>
+
+            <!-- CS2 Ratings (FACEIT + Premier) right above CS2 Kit -->
+            <div class="py-2.5 flex items-center justify-between gap-3">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">CS2 RATINGS</span>
+              <div class="flex flex-wrap items-center justify-end gap-2 font-mono text-xs">
+                <!-- FACEIT Pill -->
+                <a id="faceit-badge" href="https://www.faceit.com/en/players/SpEsHuL07" target="_blank" title="FACEIT Profile"
+                   class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#ff5500]/10 border border-[#ff5500]/30 text-[#ff5500] hover:bg-[#ff5500]/20 transition-colors duration-300 font-bold">
+                  <span class="text-[10px] opacity-80">FACEIT</span>
+                  <span id="faceit-rating-text">LOADING...</span>
+                </a>
+                <!-- Premier Pill -->
+                <a id="premier-badge" href="https://leetify.com/app/profile/76561199036391901" target="_blank" title="Leetify CS2 Profile"
+                   class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-violet-400 hover:bg-violet-500/25 transition-colors duration-300 font-bold">
+                  <span class="text-[10px] opacity-80">PREMIER</span>
+                  <span id="premier-rating-text">--</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="py-2.5 flex justify-between gap-4">
+              <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">CS2 KIT</span>
+              <span id="setup-kit" class="font-medium text-right text-slate-500 dark:text-violet-300/60">Nothing rn :(</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Widescreen Directory Cards (Ordered: 1. CS2, 2. Consoles, 3. Library) -->
+      <section class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="font-mono text-[11px] uppercase tracking-widest text-violet-600 dark:text-violet-400 font-bold">
+            // Directory
+          </div>
+          <div class="font-mono text-[11px] text-slate-400 dark:text-violet-300/50">
+            03 MODULES ONLINE
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Card 01: CS2 Command & Leetify Telemetry -->
+          <div onclick="openCS2Hub()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-amber-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500/70 via-violet-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-amber-500">01 // COUNTER-STRIKE</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-amber-400 transition-transform duration-300 group-hover:translate-x-1">LAUNCH &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-amber-400 transition-colors duration-300">
+                CS2 Command & Leetify
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                Live Leetify skill breakdown, Premier & FACEIT match log, and quick-copy crosshair & config presets for any PC.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 02: Console Guides -->
+          <div onclick="openConsoleGuides()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-violet-400/70 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-500/80 via-fuchsia-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-violet-500 dark:text-violet-400">02 // HARDWARE</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-violet-400 transition-transform duration-300 group-hover:translate-x-1">OPEN &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors duration-300">
+                Console Boot & CFW Guides
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                Step-by-step launch sequences, payload steps, required hardware & troubleshooting for all 10 modded and stock systems.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 03: Physical Vault -->
+          <div onclick="openLibrary()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-emerald-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500/70 via-violet-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-emerald-500">03 // COLLECTION</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-emerald-400 transition-transform duration-300 group-hover:translate-x-1">BROWSE &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-400 transition-colors duration-300">
+                Physical Game Vault
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                Shelf catalog across PlayStation, Xbox & Nintendo with condition tracking and a roulette game picker.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 1: CONSOLE SELECTION (Widescreen Multi-Column Visual Grid) -->
+    <div id="view-consoles" class="hidden fade-in space-y-10">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-200/80 dark:border-violet-500/20 pb-5">
+        <div>
+          <button onclick="openPortal()" class="font-mono text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline mb-2 inline-block">
+            &larr; BACK TO HUB
+          </button>
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight">Console Guides</h1>
+        </div>
+        <span class="font-mono text-xs text-slate-400 dark:text-violet-300/60">10 SYSTEMS REGISTERED • CLICK FOR FULL MANUAL</span>
+      </div>
+
+      <!-- Modded Systems Roster (Widescreen Grid) -->
+      <div class="space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-violet-200">Modded / CFW Systems (8)</h2>
+        </div>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <!-- Switch OLED -->
+          <div onclick="loadConsole('switch_oled')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25">PICOFLY</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-switch_oled" src="https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo_Switch_OLED.png?width=400" onerror="imgError(this, 'Switch OLED')" class="console-img max-h-full max-w-full object-contain" alt="Switch OLED">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Switch OLED</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hekate / Atmosphère • emuMMC</p>
+            </div>
+          </div>
+
+          <!-- Switch V1 -->
+          <div onclick="loadConsole('switch_v1')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25">UNPATCHED</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-switch_v1" src="https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-Switch-Console.png?width=400" onerror="imgError(this, 'Switch V1')" class="console-img max-h-full max-w-full object-contain" alt="Switch V1">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Switch V1</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">RCM Loader / Pink Jig</p>
+            </div>
+          </div>
+
+          <!-- PS3 -->
+          <div onclick="loadConsole('ps3')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/25">HEN / MMCM</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-ps3" src="https://commons.wikimedia.org/wiki/Special:FilePath/PS3-slim-console.png?width=400" onerror="imgError(this, 'PS3')" class="console-img max-h-full max-w-full object-contain" alt="PS3">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation 3</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">mmCM Loader • Blue External HDD</p>
+            </div>
+          </div>
+
+          <!-- Xbox 360 (Original Fat Model) -->
+          <div onclick="loadConsole('xbox')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-green-500/15 text-green-400 border border-green-500/25">AURORA</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-xbox" src="https://commons.wikimedia.org/wiki/Special:FilePath/Xbox-360-Pro-wController.png?width=400" onerror="imgError(this, 'Xbox 360')" class="console-img max-h-full max-w-full object-contain" alt="Xbox 360">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Xbox 360 (Fat)</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">USB Exploit • Rock Band Glitch</p>
+            </div>
+          </div>
+
+          <!-- Wii -->
+          <div onclick="loadConsole('wii')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">HOMEBREW</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-wii" src="https://commons.wikimedia.org/wiki/Special:FilePath/Wii_console.png?width=400" onerror="imgError(this, 'Wii')" class="console-img max-h-full max-w-full object-contain" alt="Wii">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo Wii</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">USB Loader GX • Front SD Mode</p>
+            </div>
+          </div>
+
+          <!-- 3DS / 2DS XL -->
+          <div onclick="loadConsole('3ds')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/25">LUMA3DS</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-3ds" src="https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-3DS-AquaOpen.png?width=400" onerror="imgError(this, '3DS')" class="console-img max-h-full max-w-full object-contain" alt="3DS">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo 3DS / 2DS XL</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Luma3DS CFW • 3hs Wi-Fi Shop</p>
+            </div>
+          </div>
+
+          <!-- PSP -->
+          <div onclick="loadConsole('psp')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/25">ARK-4 CFW</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-psp" src="https://commons.wikimedia.org/wiki/Special:FilePath/PSP-1000.png?width=400" onerror="imgError(this, 'PSP')" class="console-img max-h-full max-w-full object-contain" alt="PSP">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation Portable</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ARK-4 Permanent • Memory Stick™</p>
+            </div>
+          </div>
+
+          <!-- DSi -->
+          <div onclick="loadConsole('dsi')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/25">TWILIGHT++</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-dsi" src="https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-DSi-Bl-Open.png?width=400" onerror="imgError(this, 'DSi')" class="console-img max-h-full max-w-full object-contain" alt="DSi">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo DSi</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">TWiLight Menu++ • SD Auto-Boot</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Standard Systems Roster -->
+      <div class="space-y-4 pt-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>
+          <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-violet-200">Standard Stock Systems (2)</h2>
+        </div>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <!-- PS4 -->
+          <div onclick="loadConsole('ps4')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">STOCK OFW</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">INFO &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-ps4" src="https://commons.wikimedia.org/wiki/Special:FilePath/PS4-Console-wDS4.png?width=400" onerror="imgError(this, 'PS4')" class="console-img max-h-full max-w-full object-contain" alt="PS4">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation 4</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Official Firmware • Disc / Digital</p>
+            </div>
+          </div>
+
+          <!-- Xbox Series X -->
+          <div onclick="loadConsole('xbox_series')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">CURRENT-GEN</span>
+              <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">INFO &rarr;</span>
+            </div>
+            <div class="h-32 w-full flex items-center justify-center py-2">
+              <img id="img-xbox_series" src="https://upload.wikimedia.org/wikipedia/commons/9/90/Xbox_Series_X_S_color.svg" onerror="imgError(this, 'Series X')" class="console-img max-h-full max-w-full object-contain" alt="Series X">
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Xbox Series X</h3>
+              <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Quick Resume • 4K120 / Disc</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: CONSOLE DETAIL (Widescreen Split Manual) -->
+    <div id="view-detail" class="hidden fade-in">
+      <button onclick="openConsoleGuides()" class="font-mono text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline mb-6 inline-block">
+        &larr; BACK TO GUIDES
+      </button>
+      <div class="flex flex-col sm:flex-row sm:items-center gap-6 mb-8 border-b border-purple-200/80 dark:border-violet-500/20 pb-6">
+        <div class="w-28 h-28 rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-3 flex items-center justify-center flex-shrink-0 shadow-md shadow-purple-950/15">
+          <img id="current-icon" src="" class="console-img w-full h-full object-contain" alt="Console Icon">
+        </div>
+        <div>
+          <p id="detail-badge" class="font-mono text-xs text-violet-500 font-bold uppercase tracking-widest">Operation Manual</p>
+          <h2 id="detail-title" class="text-3xl sm:text-5xl font-black mt-1">Console</h2>
+          <p id="detail-subtitle" class="font-mono text-xs text-slate-500 dark:text-violet-300/70 mt-1.5"></p>
+        </div>
+      </div>
+      <div id="detail-content"></div>
+    </div>
+
+    <!-- VIEW 3: PHYSICAL LIBRARY -->
+    <div id="view-library" class="hidden fade-in relative space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-200/80 dark:border-violet-500/20 pb-5">
+        <div>
+          <button onclick="openPortal()" class="font-mono text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline mb-2 inline-block">
+            &larr; BACK TO HUB
+          </button>
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight">Physical Vault</h2>
+        </div>
+        <div class="font-mono text-xs text-violet-600 dark:text-violet-300 font-bold px-3 py-1 rounded-md bg-violet-500/10 border border-violet-500/25" id="vault-count">0 TITLES</div>
+      </div>
+
+      <!-- Filter Tabs + Search Row -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-purple-200/80 dark:border-violet-500/20 pb-3">
+        <div class="flex items-center gap-6 font-mono text-xs font-bold uppercase tracking-wider">
+          <button onclick="setBrandFilter('all')" data-brand="all" id="btn-brand-all" class="filter-tab active pb-2 text-slate-500 hover:text-slate-900 dark:hover:text-white">All</button>
+          <button onclick="setBrandFilter('playstation')" data-brand="playstation" id="btn-brand-playstation" class="filter-tab pb-2 text-slate-500 hover:text-blue-400">PlayStation</button>
+          <button onclick="setBrandFilter('xbox')" data-brand="xbox" id="btn-brand-xbox" class="filter-tab pb-2 text-slate-500 hover:text-green-400">Xbox</button>
+          <button onclick="setBrandFilter('nintendo')" data-brand="nintendo" id="btn-brand-nintendo" class="filter-tab pb-2 text-slate-500 hover:text-red-400">Nintendo</button>
+        </div>
+
+        <input type="text" id="game-search" onkeyup="filterGames()" placeholder="Filter shelf..." 
+          class="w-full sm:w-72 px-3.5 py-1.5 rounded-lg bg-white/80 dark:bg-[#191132]/85 border border-purple-200 dark:border-violet-500/25 text-sm focus:border-violet-500 focus:outline-none placeholder-slate-400">
+      </div>
+
+      <!-- Catalog Grid / Rows -->
+      <div id="game-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="no-results" class="hidden text-center py-12 font-mono text-sm text-slate-400">NO MATCHING TITLES ON SHELF.</div>
+
+      <!-- Floating Randomizer Button -->
+      <button onclick="openRandomizerModal()" class="fixed bottom-6 right-6 z-50 bg-gradient-to-r from-violet-600 to-purple-700 text-white px-4 py-3 rounded-full shadow-2xl shadow-violet-950/50 hover:scale-105 transition-transform duration-300 flex items-center gap-2 border border-violet-400/40">
+        <span class="text-lg">🎲</span>
+        <span class="font-mono text-xs font-bold uppercase tracking-wider">Pick a Game</span>
+      </button>
+    </div>
+
+
+    <!-- VIEW 4: CS2 COMMAND & LEETIFY TELEMETRY -->
+    <div id="view-cs2" class="hidden fade-in space-y-8">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-200/80 dark:border-violet-500/20 pb-5">
+        <div>
+          <button onclick="openPortal()" class="font-mono text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline mb-2 inline-block">
+            &larr; BACK TO HUB
+          </button>
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight">CS2 Command</h1>
+          <p class="font-mono text-xs text-slate-500 dark:text-violet-300/70 mt-1">LIVE LEETIFY & FACEIT TELEMETRY • QUICK-COPY CONFIG VAULT</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <button onclick="loadCS2Ratings(true)" id="cs2-refresh-btn" class="px-3 py-1.5 rounded-lg border border-purple-200 dark:border-violet-500/30 bg-white/80 dark:bg-[#191132]/85 hover:border-violet-400 font-bold transition-colors duration-300">
+            ↻ REFRESH
+          </button>
+          <a href="https://leetify.com/app/profile/76561199036391901" target="_blank" class="px-3 py-1.5 rounded-lg border border-pink-500/30 bg-pink-500/10 text-pink-500 hover:bg-pink-500/20 font-bold transition-colors duration-300">
+            LEETIFY &nearr;
+          </a>
+          <a href="https://www.faceit.com/en/players/SpEsHuL07" target="_blank" class="px-3 py-1.5 rounded-lg border border-[#ff5500]/30 bg-[#ff5500]/10 text-[#ff5500] hover:bg-[#ff5500]/20 font-bold transition-colors duration-300">
+            FACEIT &nearr;
+          </a>
+        </div>
+      </div>
+
+      <!-- Rank Pills Row -->
+      <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+        <a id="cs2-pill-faceit" href="https://www.faceit.com/en/players/SpEsHuL07" target="_blank"
+           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#ff5500]/30 bg-[#ff5500]/10 text-[#ff5500] font-bold">
+          <span class="text-[10px] opacity-80">FACEIT</span>
+          <span id="cs2-pill-faceit-text">LOADING...</span>
+        </a>
+        <a id="cs2-pill-premier" href="https://leetify.com/app/profile/76561199036391901" target="_blank"
+           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-400 font-bold">
+          <span class="text-[10px] opacity-80">PREMIER</span>
+          <span id="cs2-pill-premier-text">--</span>
+        </a>
+        <div id="cs2-pill-wingman" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-300 font-bold">
+          <span class="text-[10px] opacity-80">WINGMAN</span>
+          <span id="cs2-pill-wingman-text">UNRANKED</span>
+        </div>
+        <div id="cs2-pill-comp" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 font-bold">
+          <span class="text-[10px] opacity-80">COMP MAPS</span>
+          <span id="cs2-pill-comp-text">--</span>
+        </div>
+      </div>
+
+      <!-- Zone 1: 4 Headline Telemetry Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 shadow-sm shadow-purple-950/10">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-violet-300/65 font-bold">Leetify Rating</div>
+          <div id="kpi-leetify-rating" class="font-mono text-2xl sm:text-3xl font-black mt-1.5 text-slate-900 dark:text-white">--</div>
+          <div class="font-mono text-[10px] text-slate-500 mt-1">OVERALL IMPACT</div>
+        </div>
+
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 shadow-sm shadow-purple-950/10">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-violet-300/65 font-bold">Aim Score</div>
+          <div id="kpi-aim-score" class="font-mono text-2xl sm:text-3xl font-black mt-1.5 text-violet-500">--</div>
+          <div class="font-mono text-[10px] text-slate-500 mt-1">0–100 PERCENTILE</div>
+        </div>
+
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 shadow-sm shadow-purple-950/10">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-violet-300/65 font-bold">Win Rate</div>
+          <div id="kpi-win-rate" class="font-mono text-2xl sm:text-3xl font-black mt-1.5 text-emerald-500">--</div>
+          <div class="font-mono text-[10px] text-slate-500 mt-1">RECENT SAMPLE</div>
+        </div>
+
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 shadow-sm shadow-purple-950/10">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-slate-400 dark:text-violet-300/65 font-bold">Matches Indexed</div>
+          <div id="kpi-total-matches" class="font-mono text-2xl sm:text-3xl font-black mt-1.5 text-amber-500">--</div>
+          <div class="font-mono text-[10px] text-slate-500 mt-1">LEETIFY ARCHIVE</div>
+        </div>
+      </div>
+
+      <!-- Zone 2: 12-Column Split Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- Left 8 Columns: Skill Breakdown + Recent Matches -->
+        <div class="lg:col-span-8 space-y-6">
+
+          <!-- Leetify Skill Breakdown -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-5 shadow-sm shadow-purple-950/10">
+            <div class="flex items-center justify-between">
+              <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// Leetify Skill Breakdown</h2>
+              <span id="leetify-sync-status" class="font-mono text-[11px] text-slate-400">WAITING FOR TELEMETRY...</span>
+            </div>
+
+            <div class="space-y-4">
+              <!-- Aim -->
+              <div>
+                <div class="flex justify-between font-mono text-xs font-bold mb-1.5">
+                  <span class="text-slate-700 dark:text-slate-200">AIM</span>
+                  <span id="skill-aim-val" class="text-violet-400">--</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-purple-100 dark:bg-[#110b24] overflow-hidden">
+                  <div id="skill-aim-bar" class="h-full rounded-full bg-violet-500 transition-all duration-700" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Positioning -->
+              <div>
+                <div class="flex justify-between font-mono text-xs font-bold mb-1.5">
+                  <span class="text-slate-700 dark:text-slate-200">POSITIONING</span>
+                  <span id="skill-pos-val" class="text-fuchsia-400">--</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-purple-100 dark:bg-[#110b24] overflow-hidden">
+                  <div id="skill-pos-bar" class="h-full rounded-full bg-fuchsia-500 transition-all duration-700" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Utility -->
+              <div>
+                <div class="flex justify-between font-mono text-xs font-bold mb-1.5">
+                  <span class="text-slate-700 dark:text-slate-200">UTILITY</span>
+                  <span id="skill-util-val" class="text-emerald-400">--</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-purple-100 dark:bg-[#110b24] overflow-hidden">
+                  <div id="skill-util-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-700" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Opening Duels, Clutch, CT & T Rating sub-grid -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-purple-200/70 dark:border-violet-500/15">
+                <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 p-3 flex flex-col justify-between">
+                  <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400 font-bold">Opening</div>
+                  <div id="skill-opening-val" class="font-mono text-base font-black text-slate-900 dark:text-white mt-1">--</div>
+                </div>
+
+                <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 p-3 flex flex-col justify-between">
+                  <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400 font-bold">Clutch</div>
+                  <div id="skill-clutch-val" class="font-mono text-base font-black text-slate-900 dark:text-white mt-1">--</div>
+                </div>
+
+                <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 p-3 flex flex-col justify-between">
+                  <div class="font-mono text-[10px] uppercase tracking-wider text-violet-400 font-bold">CT Rating</div>
+                  <div id="skill-ct-val" class="font-mono text-base font-black text-slate-900 dark:text-white mt-1">--</div>
+                </div>
+
+                <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 p-3 flex flex-col justify-between">
+                  <div class="font-mono text-[10px] uppercase tracking-wider text-amber-400 font-bold">T Rating</div>
+                  <div id="skill-t-val" class="font-mono text-base font-black text-slate-900 dark:text-white mt-1">--</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Matches Feed -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-5 shadow-sm shadow-purple-950/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-emerald-500">// Recent Matches</h2>
+              <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold">
+                <button onclick="setCS2MatchFilter('all')" id="cs2-mfilter-all" class="cs2-mfilter px-2.5 py-1 rounded bg-sky-500/20 text-sky-500 border border-sky-500/40">ALL</button>
+                <button onclick="setCS2MatchFilter('premier')" id="cs2-mfilter-premier" class="cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white">PREMIER</button>
+                <button onclick="setCS2MatchFilter('faceit')" id="cs2-mfilter-faceit" class="cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white">FACEIT</button>
+                <button onclick="setCS2MatchFilter('comp')" id="cs2-mfilter-comp" class="cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white">COMP</button>
+                <button onclick="setCS2MatchFilter('wingman')" id="cs2-mfilter-wingman" class="cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white">WINGMAN</button>
+              </div>
+            </div>
+
+            <div id="cs2-matches-list" class="space-y-2.5">
+              <div class="py-8 text-center font-mono text-xs text-slate-400">LOADING RECENT MATCHES FROM LEETIFY...</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right 4 Columns: Quick-Copy Config & Loadout Vault -->
+        <div class="lg:col-span-4 space-y-6">
+
+          <!-- Crosshair Share Code -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-amber-500">// Crosshair Code</h3>
+              <button onclick="copyCS2Field('crosshairCode', this)" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition-colors duration-200">
+                COPY
+              </button>
+            </div>
+            <div id="cfg-crosshair-display" class="font-mono text-xs p-3 rounded-lg border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/80 dark:bg-[#110b24]/90 text-slate-400 break-all select-all">
+              NOT SET — EDIT CS2_CONFIG
+            </div>
+          </div>
+
+          <!-- Sensitivity & Video -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
+            <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// Mouse & Video</h3>
+            <div class="divide-y divide-purple-200/70 dark:divide-violet-500/15 font-mono text-xs">
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">DPI</span>
+                <span id="cfg-dpi" class="font-bold text-slate-500 dark:text-slate-300">--</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">SENSITIVITY</span>
+                <span id="cfg-sens" class="font-bold text-slate-500 dark:text-slate-300">--</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">eDPI</span>
+                <span id="cfg-edpi" class="font-bold text-violet-400">--</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">ZOOM SENS</span>
+                <span id="cfg-zoom" class="font-bold text-slate-500 dark:text-slate-300">--</span>
+              </div>
+              <div class="py-2 flex justify-between gap-3">
+                <span class="text-slate-400">RESOLUTION</span>
+                <span id="cfg-res" class="font-bold text-right text-slate-500 dark:text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Steam Launch Options -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-purple-400">// Launch Options</h3>
+              <button onclick="copyCS2Field('launchOptions', this)" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 transition-colors duration-200">
+                COPY
+              </button>
+            </div>
+            <pre id="cfg-launch-display" class="font-mono text-xs p-3 rounded-lg border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/80 dark:bg-[#110b24]/90 text-slate-400 whitespace-pre-wrap break-all select-all">NOT SET — EDIT CS2_CONFIG</pre>
+          </div>
+
+          <!-- Viewmodel & Console Binds -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-emerald-500">// Viewmodel & Binds</h3>
+              <button onclick="copyCS2Field('viewmodelCommands', this)" class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors duration-200">
+                COPY
+              </button>
+            </div>
+            <pre id="cfg-viewmodel-display" class="font-mono text-xs p-3 rounded-lg border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/80 dark:bg-[#110b24]/90 text-slate-400 whitespace-pre-wrap break-all select-all">NOT SET — EDIT CS2_CONFIG</pre>
+          </div>
+
+          <!-- FACEIT Elo Log -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
+            <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo Log</h3>
+            <div id="faceit-elo-log" class="divide-y divide-purple-200/70 dark:divide-violet-500/15"><div class="font-mono text-[11px] text-slate-400">LOADING...</div></div>
+          </div>
+
+          <!-- CS2 Kit Status -->
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 flex items-center justify-between gap-3 shadow-sm shadow-purple-950/10">
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">// CS2 Kit</span>
+            <span id="cfg-kit-display" class="font-mono text-xs font-bold text-slate-500 dark:text-violet-300/70">Nothing rn :(</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Randomizer Modal -->
+  <div id="randomizer-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm opacity-0 transition-opacity duration-500">
+    <div class="bg-white dark:bg-[#191132] w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-purple-200 dark:border-violet-500/30 flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-purple-200/70 dark:border-violet-500/20 flex justify-between items-center">
+        <h3 class="font-mono text-sm font-bold flex items-center gap-2 uppercase tracking-wider"><span>🎲</span> Shelf Randomizer</h3>
+        <button onclick="closeRandomizerModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-6 flex-1 overflow-y-auto">
+        <div id="randomizer-step-1">
+          <p class="text-slate-600 dark:text-slate-400 mb-4 text-sm font-medium">Filter platforms to spin:</p>
+          <div class="divide-y divide-purple-200/70 dark:divide-violet-500/15 border-y border-purple-200/70 dark:border-violet-500/15 mb-6" id="randomizer-brand-list">
+            <label class="flex items-center justify-between py-3 cursor-pointer">
+              <span class="font-bold text-blue-500">PlayStation</span>
+              <input type="checkbox" value="playstation" checked class="w-4 h-4 rounded text-blue-600">
+            </label>
+            <label class="flex items-center justify-between py-3 cursor-pointer">
+              <span class="font-bold text-green-500">Xbox</span>
+              <input type="checkbox" value="xbox" checked class="w-4 h-4 rounded text-green-600">
+            </label>
+            <label class="flex items-center justify-between py-3 cursor-pointer">
+              <span class="font-bold text-red-500">Nintendo</span>
+              <input type="checkbox" value="nintendo" checked class="w-4 h-4 rounded text-red-600">
+            </label>
+          </div>
+          <button onclick="startRandomizer()" class="w-full py-3 bg-gradient-to-r from-violet-600 to-purple-700 text-white font-mono text-xs font-bold rounded-lg tracking-widest uppercase hover:opacity-95 transition-opacity duration-300 shadow-md shadow-violet-600/25">
+            Spin Shelf
+          </button>
+        </div>
+        <div id="randomizer-step-2" class="hidden text-center py-6">
+          <div class="h-14 overflow-hidden relative border-y border-purple-300 dark:border-violet-500/30 bg-purple-50 dark:bg-[#110b24]">
+            <div id="randomizer-roulette" class="absolute w-full top-0"></div>
+          </div>
+          <p class="mt-4 font-mono text-xs text-violet-500 uppercase tracking-widest animate-pulse">Scanning shelf...</p>
+        </div>
+        <div id="randomizer-step-3" class="hidden text-center py-3">
+          <div class="font-mono text-[11px] uppercase tracking-widest text-slate-400 mb-2">Selected Title</div>
+          <h2 id="random-result-title" class="text-2xl font-black mb-2 leading-tight">Game Title</h2>
+          <div id="random-result-console" class="inline-block font-mono px-3 py-0.5 rounded border text-xs font-bold uppercase tracking-wider mb-6">Console</div>
+          <div class="flex gap-3 justify-center">
+            <button onclick="resetRandomizer()" class="px-4 py-2 border border-purple-300 dark:border-violet-500/25 rounded-lg font-mono text-xs font-bold uppercase hover:bg-purple-100/60 dark:hover:bg-violet-500/15 transition-colors duration-300">Respin</button>
+            <button onclick="closeRandomizerModal()" class="px-5 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-lg font-mono text-xs font-bold uppercase transition-colors duration-300">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // PERSONAL CS2 CONFIG VAULT (Fill these in whenever you're ready!)
+    // =========================================================================
+    const CS2_CONFIG = {
+      crosshairCode: "",        // e.g. "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
+      dpi: "",                  // e.g. "800"
+      sensitivity: "",          // e.g. "1.15"
+      zoomSensitivity: "",      // e.g. "1.00"
+      resolution: "",           // e.g. "1440x1080 (4:3 Stretched)"
+      launchOptions: "",        // e.g. "-novid -high -freq 165"
+      viewmodelCommands: "",    // e.g. "viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;"
+      cs2Kit: "Nothing rn :("
+    };
+
+    // =========================================================================
+    // CS2 PREMIER RATING CONFIG (Edit here OR set PREMIER_RATING in Netlify Env)
+    // =========================================================================
+    const DEFAULT_PREMIER_RATING = null; // Optional manual fallback if APIs are offline
+
+    let cachedLeetifyMatches = [];
+    let currentCS2MatchFilter = 'all';
+
+    function renderCS2ConfigVault() {
+      const chEl = document.getElementById('cfg-crosshair-display');
+      if (chEl) {
+        if (CS2_CONFIG.crosshairCode && CS2_CONFIG.crosshairCode.trim()) {
+          chEl.innerText = CS2_CONFIG.crosshairCode.trim();
+          chEl.classList.remove('text-slate-400');
+          chEl.classList.add('text-amber-500', 'font-bold');
+        } else {
+          chEl.innerText = 'NOT SET — EDIT CS2_CONFIG';
+        }
+      }
+
+      const dpiEl = document.getElementById('cfg-dpi');
+      const sensEl = document.getElementById('cfg-sens');
+      const edpiEl = document.getElementById('cfg-edpi');
+      const zoomEl = document.getElementById('cfg-zoom');
+      const resEl = document.getElementById('cfg-res');
+
+      if (dpiEl) dpiEl.innerText = CS2_CONFIG.dpi || '--';
+      if (sensEl) sensEl.innerText = CS2_CONFIG.sensitivity || '--';
+      if (zoomEl) zoomEl.innerText = CS2_CONFIG.zoomSensitivity || '--';
+      if (resEl) resEl.innerText = CS2_CONFIG.resolution || '--';
+
+      if (edpiEl) {
+        const d = parseFloat(CS2_CONFIG.dpi);
+        const s = parseFloat(CS2_CONFIG.sensitivity);
+        if (!isNaN(d) && !isNaN(s) && d > 0 && s > 0) {
+          edpiEl.innerText = Math.round(d * s).toString();
+        } else {
+          edpiEl.innerText = '--';
+        }
+      }
+
+      const launchEl = document.getElementById('cfg-launch-display');
+      if (launchEl) {
+        if (CS2_CONFIG.launchOptions && CS2_CONFIG.launchOptions.trim()) {
+          launchEl.innerText = CS2_CONFIG.launchOptions.trim();
+          launchEl.classList.remove('text-slate-400');
+          launchEl.classList.add('text-slate-800', 'dark:text-slate-200');
+        } else {
+          launchEl.innerText = 'NOT SET — EDIT CS2_CONFIG';
+        }
+      }
+
+      const vmEl = document.getElementById('cfg-viewmodel-display');
+      if (vmEl) {
+        if (CS2_CONFIG.viewmodelCommands && CS2_CONFIG.viewmodelCommands.trim()) {
+          vmEl.innerText = CS2_CONFIG.viewmodelCommands.trim();
+          vmEl.classList.remove('text-slate-400');
+          vmEl.classList.add('text-slate-800', 'dark:text-slate-200');
+        } else {
+          vmEl.innerText = 'NOT SET — EDIT CS2_CONFIG';
+        }
+      }
+
+      const kitEl = document.getElementById('cfg-kit-display');
+      if (kitEl) kitEl.innerText = CS2_CONFIG.cs2Kit || 'Nothing rn :(';
+    }
+
+    function copyCS2Field(fieldKey, btnEl) {
+      const val = (CS2_CONFIG[fieldKey] || '').trim();
+      if (!val) {
+        const orig = btnEl.innerText;
+        btnEl.innerText = 'EMPTY';
+        setTimeout(() => { btnEl.innerText = orig; }, 1400);
+        return;
+      }
+      navigator.clipboard.writeText(val).then(() => {
+        const orig = btnEl.innerText;
+        btnEl.innerText = 'COPIED ✓';
+        setTimeout(() => { btnEl.innerText = orig; }, 1800);
+      }).catch(() => {
+        alert('Copy failed — select the text box manually.');
+      });
+    }
+
+    const CS2_RANK_NAMES = {
+      1: 'Silver I',
+      2: 'Silver II',
+      3: 'Silver III',
+      4: 'Silver IV',
+      5: 'Silver Elite',
+      6: 'Silver Elite Master',
+      7: 'Gold Nova I',
+      8: 'Gold Nova II',
+      9: 'Gold Nova III',
+      10: 'Gold Nova Master',
+      11: 'Master Guardian I',
+      12: 'Master Guardian II',
+      13: 'Master Guardian Elite',
+      14: 'Distinguished MG',
+      15: 'Legendary Eagle',
+      16: 'Legendary Eagle Master',
+      17: 'Supreme',
+      18: 'Global Elite',
+    };
+
+    const NON_PREMIER_MAPS = new Set([
+      'de_cache', 'de_office', 'de_italy', 'de_edin', 'de_basalt',
+      'de_thera', 'de_mills', 'de_cobblestone', 'de_canals', 'de_agency',
+      'de_zoo', 'de_abbey', 'de_biome', 'de_subzero', 'de_austria',
+      'de_shipped', 'de_insertion2', 'de_breach', 'de_tuscan', 'de_grail', 'de_jura'
+    ]);
+
+    const WINGMAN_ONLY_MAPS = new Set([
+      'de_lake', 'de_shortdust', 'de_shortnuke', 'de_guard', 'de_elysion',
+      'de_calavera', 'de_pitstop', 'de_prime', 'de_memento', 'de_assembly',
+      'de_palais', 'de_whistle', 'de_brewery', 'de_dogtown'
+    ]);
+
+    function formatCS2Rank(rawRank) {
+      if (rawRank === null || rawRank === undefined || rawRank === '') return 'UNRANKED';
+      const num = Number(rawRank);
+      if (!isNaN(num)) {
+        if (num <= 0) return 'UNRANKED';
+        if (CS2_RANK_NAMES[num]) return CS2_RANK_NAMES[num].toUpperCase();
+        return `RANK ${num}`;
+      }
+      return String(rawRank).toUpperCase();
+    }
+
+    function formatMapName(raw) {
+      if (!raw) return 'Unknown Map';
+      const clean = String(raw).replace(/^de_/i, '').replace(/^cs_/i, '').replace(/_/g, ' ');
+      return clean.replace(/\w/g, c => c.toUpperCase());
+    }
+
+    function scaleLeetifyRating(rawVal) {
+      if (typeof rawVal !== 'number' || isNaN(rawVal)) return null;
+      return Math.abs(rawVal) < 0.25 ? rawVal * 100 : rawVal;
+    }
+
+    function formatLeetifyDelta(rawVal) {
+      const scaled = scaleLeetifyRating(rawVal);
+      if (scaled === null) return '--';
+      const sign = scaled > 0 ? '+' : '';
+      return `${sign}${scaled.toFixed(2)}`;
+    }
+
+    function getLeetifyRatingBadgeClasses(rawVal) {
+      const scaled = scaleLeetifyRating(rawVal);
+      if (scaled === null) return 'bg-slate-500/10 text-slate-400 border border-slate-500/25';
+      if (scaled >= 5.0) {
+        return 'bg-[#65a30d]/20 text-[#3f6212] dark:text-[#84cc16] border border-[#65a30d]/45';
+      }
+      if (scaled > 2.0) {
+        return 'bg-emerald-400/12 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30';
+      }
+      if (scaled >= -2.0) {
+        return 'bg-slate-200/80 dark:bg-white/10 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-white/20';
+      }
+      if (scaled >= -5.0) {
+        return 'bg-yellow-400/15 text-amber-800 dark:text-yellow-300 border border-yellow-400/35';
+      }
+      return 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/35';
+    }
+
+    function getLeetifyRatingTextClass(rawVal) {
+      const scaled = scaleLeetifyRating(rawVal);
+      if (scaled === null) return 'text-slate-400';
+      if (scaled >= 5.0) return 'text-[#4d7c0f] dark:text-[#84cc16]';
+      if (scaled > 2.0) return 'text-emerald-600 dark:text-emerald-300';
+      if (scaled >= -2.0) return 'text-slate-900 dark:text-slate-100';
+      if (scaled >= -5.0) return 'text-amber-600 dark:text-yellow-300';
+      return 'text-rose-600 dark:text-rose-400';
+    }
+
+    function formatScore100(rawVal) {
+      if (typeof rawVal !== 'number' || isNaN(rawVal)) return null;
+      const val = rawVal <= 1 ? rawVal * 100 : rawVal;
+      return Math.max(0, Math.min(100, val));
+    }
+
+    function setCS2MatchFilter(filter) {
+      currentCS2MatchFilter = String(filter || 'all').toLowerCase();
+      document.querySelectorAll('.cs2-mfilter').forEach(btn => {
+        btn.className = 'cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white';
+      });
+      const active = document.getElementById('cs2-mfilter-' + currentCS2MatchFilter);
+      if (active) {
+        active.className = 'cs2-mfilter px-2.5 py-1 rounded bg-sky-500/20 text-sky-500 border border-sky-500/40';
+      }
+      renderCS2Matches();
+    }
+
+    function getMaxScoreFromText(scoreStr) {
+      if (!scoreStr) return 0;
+      const nums = String(scoreStr).split(':').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+      return nums.length ? Math.max(...nums) : 0;
+    }
+
+    function inferMatchMode(m) { return m.mode || 'unknown'; }
+
+    function renderCS2Matches() {
+      const container = document.getElementById('cs2-matches-list');
+      if (!container) return;
+
+      const filtered = cachedLeetifyMatches.filter(m => {
+        if (currentCS2MatchFilter === 'all') return true;
+        const mode = inferMatchMode(m);
+        return mode === currentCS2MatchFilter;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="py-8 text-center font-mono text-xs text-slate-400">NO MATCHES FOUND FOR THIS FILTER.</div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(m => {
+        const isWin = m.outcome === 'W';
+        const isLoss = m.outcome === 'L';
+        const outcomeBadge = isWin
+          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+          : isLoss
+          ? 'bg-rose-500/15 text-rose-400 border-rose-500/35'
+          : 'bg-amber-500/15 text-amber-400 border-amber-500/35';
+
+        const mode = inferMatchMode(m);
+        let modeLabel = 'PREMIER';
+        let modeClass = 'text-violet-600 dark:text-violet-400 border-violet-500/30 bg-violet-500/10';
+        if (mode === 'faceit') {
+          modeLabel = 'FACEIT';
+          modeClass = 'text-[#ff5500] border-[#ff5500]/30 bg-[#ff5500]/10';
+        } else if (mode === 'wingman') {
+          modeLabel = 'WINGMAN';
+          modeClass = 'text-rose-600 dark:text-rose-300 border-rose-500/35 bg-rose-500/12';
+        } else if (mode === 'comp') {
+          modeLabel = 'COMPETITIVE';
+          modeClass = 'text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+        } else if (mode === 'unknown') {
+          modeLabel = 'MM ?';
+          modeClass = 'text-slate-400 border-slate-500/30 bg-slate-500/10';
+        }
+
+        const banBadge = m.hasBannedPlayer
+          ? `<span class="px-2 py-0.5 rounded border border-red-500/40 bg-red-500/15 text-red-400 font-bold text-[10px]">⚠️ BAN</span>`
+          : '';
+
+        const num = v => typeof v === 'number' && !isNaN(v);
+        const chips = [];
+        if (num(m.kills) && num(m.deaths)) chips.push(`<span class="text-slate-600 dark:text-slate-300 font-semibold">${m.kills}/${m.deaths}${num(m.kd) ? ' • ' + m.kd.toFixed(2) + ' K/D' : ''}</span>`);
+        if (num(m.adr)) chips.push(`<span>${m.adr.toFixed(0)} ADR</span>`);
+        if (num(m.aimAcc)) chips.push(`<span class="text-violet-400">AIM ${m.aimAcc.toFixed(0)}%</span>`);
+        if (num(m.hs)) chips.push(`<span>HS ${m.hs.toFixed(0)}%</span>`);
+        if (num(m.flashPer) || num(m.heDmg)) chips.push(`<span class="text-emerald-400">UTIL ${[num(m.flashPer) ? m.flashPer.toFixed(2) + ' fl/hit' : '', num(m.heDmg) ? m.heDmg.toFixed(0) + ' HE dmg' : ''].filter(Boolean).join(' • ')}</span>`);
+        if (num(m.ratingDelta)) chips.push(`<span class="font-bold ${m.ratingDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.ratingDelta >= 0 ? '▲ +' : '▼ '}${m.ratingDelta} RATING</span>`);
+        if (location.hash === '#debug' && m.dbg) chips.push(`<span class="text-amber-400">[${m.dbg}]</span>`);
+        const kdHtml = chips.join('');
+
+        const ratingHtml = (typeof m.leetifyRating === 'number')
+          ? `<span class="font-bold px-2 py-0.5 rounded ${getLeetifyRatingBadgeClasses(m.leetifyRating)}">${formatLeetifyDelta(m.leetifyRating)}</span>`
+          : '';
+
+        const dateStr = m.finishedAt
+          ? new Date(m.finishedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+          : '';
+
+        const href = m.id
+          ? `https://leetify.com/app/match-details/${encodeURIComponent(m.id)}/overview`
+          : 'https://leetify.com/app/profile/76561199036391901';
+
+        const row = document.createElement('a');
+        row.href = href;
+        row.target = '_blank';
+        row.className = 'p-3.5 rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 hover:border-violet-400/60 flex items-center justify-between gap-3 transition-colors duration-200 group';
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 h-7 rounded-lg border flex items-center justify-center font-mono text-xs font-black shrink-0 ${outcomeBadge}">${m.outcome}</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors">${formatMapName(m.map)}</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded border font-bold ${modeClass}">${modeLabel}</span>
+                ${banBadge}
+              </div>
+              <div class="font-mono text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                ${dateStr ? `<span>${dateStr}</span>` : ''}
+                ${kdHtml}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-xs shrink-0">
+            ${ratingHtml}
+            <span class="font-black text-sm text-slate-800 dark:text-slate-100">${m.score || '--'}</span>
+            <span class="text-slate-400 group-hover:text-violet-400">&nearr;</span>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function applyLeetifyTelemetry(leetify) {
+      const statusEl = document.getElementById('leetify-sync-status');
+      if (!leetify) {
+        if (statusEl) statusEl.innerText = 'TELEMETRY UNAVAILABLE';
+        return;
+      }
+
+      if (statusEl) {
+        const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        statusEl.innerText = `SYNCED VIA LEETIFY V3 • ${nowStr}`;
+      }
+
+      // Wingman & Competitive pills
+      const wmText = document.getElementById('cs2-pill-wingman-text');
+      if (wmText) {
+        wmText.innerText = formatCS2Rank(leetify.ranks?.wingman);
+      }
+      const compPill = document.getElementById('cs2-pill-comp');
+      const compText = document.getElementById('cs2-pill-comp-text');
+      if (compPill && compText && Array.isArray(leetify.ranks?.competitive) && leetify.ranks.competitive.length > 0) {
+        const rankedMaps = leetify.ranks.competitive.filter(x => x && x.rank);
+        if (rankedMaps.length > 0) {
+          compPill.classList.remove('hidden');
+          compText.innerText = `${rankedMaps.length} MAPS RANKED`;
+          compPill.title = rankedMaps
+            .map(x => `${formatMapName(x.map_name || x.map)}: ${formatCS2Rank(x.rank)}`)
+            .join(' • ');
+        }
+      }
+
+      // Recent matches first (so overall Leetify Rating can fallback to recent matches average if needed)
+      cachedLeetifyMatches = Array.isArray(leetify.rawMatches) && leetify.rawMatches.length ? attachRatingDeltas(leetify.rawMatches.map(normalizeClientMatch)) : (Array.isArray(leetify.recentMatches) ? leetify.recentMatches : []);
+      renderCS2Matches();
+
+      // KPI Cards
+      const r = leetify.rating || {};
+      let generalVal = typeof r.general === 'number' ? r.general : null;
+      if (generalVal === null && typeof r.ct === 'number' && typeof r.t === 'number') {
+        generalVal = (r.ct + r.t) / 2;
+      }
+      if (generalVal === null && cachedLeetifyMatches.length > 0) {
+        const rated = cachedLeetifyMatches.filter(m => typeof m.leetifyRating === 'number');
+        if (rated.length > 0) {
+          generalVal = rated.reduce((sum, m) => sum + m.leetifyRating, 0) / rated.length;
+        }
+      }
+
+      const lrEl = document.getElementById('kpi-leetify-rating');
+      if (lrEl) {
+        if (typeof generalVal === 'number') {
+          lrEl.innerText = formatLeetifyDelta(generalVal);
+          lrEl.className = `font-mono text-2xl sm:text-3xl font-black mt-1.5 ${getLeetifyRatingTextClass(generalVal)}`;
+        } else {
+          lrEl.innerText = '--';
+        }
+      }
+
+      const aim100 = formatScore100(r.aim);
+      const aimKpi = document.getElementById('kpi-aim-score');
+      if (aimKpi) aimKpi.innerText = aim100 !== null ? aim100.toFixed(1) : '--';
+
+      const wrEl = document.getElementById('kpi-win-rate');
+      if (wrEl) {
+        if (typeof leetify.winrate === 'number') {
+          const wrPct = leetify.winrate <= 1 ? leetify.winrate * 100 : leetify.winrate;
+          wrEl.innerText = `${wrPct.toFixed(1)}%`;
+        } else {
+          wrEl.innerText = '--';
+        }
+      }
+
+      const tmEl = document.getElementById('kpi-total-matches');
+      if (tmEl) {
+        tmEl.innerText = typeof leetify.totalMatches === 'number' ? leetify.totalMatches.toLocaleString('en-US') : '--';
+      }
+
+      // Skill Bars
+      const pos100 = formatScore100(r.positioning);
+      const util100 = formatScore100(r.utility);
+
+      const aimValEl = document.getElementById('skill-aim-val');
+      const aimBarEl = document.getElementById('skill-aim-bar');
+      if (aimValEl && aimBarEl) {
+        aimValEl.innerText = aim100 !== null ? `${aim100.toFixed(1)} / 100` : '--';
+        aimBarEl.style.width = `${aim100 !== null ? aim100 : 0}%`;
+      }
+
+      const posValEl = document.getElementById('skill-pos-val');
+      const posBarEl = document.getElementById('skill-pos-bar');
+      if (posValEl && posBarEl) {
+        posValEl.innerText = pos100 !== null ? `${pos100.toFixed(1)} / 100` : '--';
+        posBarEl.style.width = `${pos100 !== null ? pos100 : 0}%`;
+      }
+
+      const utilValEl = document.getElementById('skill-util-val');
+      const utilBarEl = document.getElementById('skill-util-bar');
+      if (utilValEl && utilBarEl) {
+        utilValEl.innerText = util100 !== null ? `${util100.toFixed(1)} / 100` : '--';
+        utilBarEl.style.width = `${util100 !== null ? util100 : 0}%`;
+      }
+
+      const subStats = [
+        { id: 'skill-opening-val', val: r.opening },
+        { id: 'skill-clutch-val', val: r.clutch },
+        { id: 'skill-ct-val', val: r.ct ?? r.ct_leetify },
+        { id: 'skill-t-val', val: r.t ?? r.t_leetify },
+      ];
+      subStats.forEach(({ id, val }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerText = formatLeetifyDelta(val);
+        if (typeof val === 'number') {
+          el.className = `font-mono text-base font-black mt-1 ${val >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        }
+      });
+    }
+
+    function applyPremierBadge(ratingRaw) {
+      const targets = [
+        { badge: document.getElementById('premier-badge'), textEl: document.getElementById('premier-rating-text'), base: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border transition-colors duration-300 font-bold' },
+        { badge: document.getElementById('cs2-pill-premier'), textEl: document.getElementById('cs2-pill-premier-text'), base: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border transition-colors duration-300 font-bold' },
+      ];
+
+      targets.forEach(({ badge, textEl, base }) => {
+        if (!badge || !textEl) return;
+
+        if (!ratingRaw) {
+          textEl.innerText = 'UNRATED';
+          return;
+        }
+
+        const num = parseInt(String(ratingRaw).replace(/[^0-9]/g, ''), 10);
+        if (isNaN(num)) {
+          textEl.innerText = String(ratingRaw);
+          return;
+        }
+
+        textEl.innerText = num.toLocaleString('en-US');
+
+        let tierClasses = 'bg-slate-500/10 border-slate-400/30 text-slate-400 hover:bg-slate-500/20';
+        if (num >= 30000) tierClasses = 'bg-amber-400/15 border-amber-400/40 text-amber-400 hover:bg-amber-400/25';
+        else if (num >= 25000) tierClasses = 'bg-red-500/15 border-red-500/40 text-red-400 hover:bg-red-500/25';
+        else if (num >= 20000) tierClasses = 'bg-pink-500/15 border-pink-500/40 text-pink-400 hover:bg-pink-500/25';
+        else if (num >= 15000) tierClasses = 'bg-purple-500/15 border-purple-500/40 text-purple-400 hover:bg-purple-500/25';
+        else if (num >= 10000) tierClasses = 'bg-blue-500/15 border-blue-500/40 text-blue-400 hover:bg-blue-500/25';
+        else if (num >= 5000) tierClasses = 'bg-sky-500/15 border-sky-500/40 text-sky-400 hover:bg-sky-500/25';
+
+        badge.className = `${base} ${tierClasses}`;
+      });
+    }
+
+    function applyFaceitBadge(level, elo, profileUrl) {
+      const targets = [
+        { badge: document.getElementById('faceit-badge'), textEl: document.getElementById('faceit-rating-text'), base: 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border transition-colors duration-300 font-bold' },
+        { badge: document.getElementById('cs2-pill-faceit'), textEl: document.getElementById('cs2-pill-faceit-text'), base: 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border transition-colors duration-300 font-bold' },
+      ];
+
+      targets.forEach(({ badge, textEl, base }) => {
+        if (!badge || !textEl) return;
+
+        if (profileUrl) badge.href = profileUrl;
+
+        if (!level && !elo) {
+          textEl.innerText = 'SpEsHuL07 ↗';
+          return;
+        }
+
+        const lvl = Number(level) || 0;
+        const formattedElo = elo ? Number(elo).toLocaleString('en-US') : '--';
+        textEl.innerText = `LVL ${lvl} • ${formattedElo} ELO`;
+
+        let lvlClasses = 'bg-[#ff5500]/10 border-[#ff5500]/30 text-[#ff5500] hover:bg-[#ff5500]/20';
+        if (lvl === 10) lvlClasses = 'bg-red-500/15 border-red-500/40 text-red-400 hover:bg-red-500/25';
+        else if (lvl >= 8) lvlClasses = 'bg-orange-500/15 border-orange-500/40 text-orange-400 hover:bg-orange-500/25';
+        else if (lvl >= 4) lvlClasses = 'bg-amber-400/15 border-amber-400/40 text-amber-400 hover:bg-amber-400/25';
+        else if (lvl >= 2) lvlClasses = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25';
+        else if (lvl === 1) lvlClasses = 'bg-slate-400/15 border-slate-400/40 text-slate-300 hover:bg-slate-400/25';
+
+        badge.className = `${base} ${lvlClasses}`;
+      });
+    }
+
+    function pickNum(o, keys) { for (const k of keys) { const v = o && o[k]; if (typeof v === 'number' && !isNaN(v)) return v; } return null; }
+
+    function normalizeClientMatch(m) {
+      const STEAM = '76561199036391901';
+      const map = String(m.map_name || m.map || 'unknown');
+      const src = String(m.data_source || m.matchmaking_type || '').toLowerCase();
+      const stats = Array.isArray(m.stats) ? m.stats : [];
+      const me = stats.find(p => p && String(p.steam64_id) === STEAM) || m;
+      const team = me.initial_team_number ?? me.team_number ?? null;
+      let my = null, foe = null;
+      if (Array.isArray(m.team_scores) && m.team_scores.length >= 2) {
+        const mine = m.team_scores.find(t => t && t.team_number === team) || m.team_scores[0];
+        const opp = m.team_scores.find(t => t !== mine);
+        my = mine && mine.score; foe = opp && opp.score;
+      } else if (Array.isArray(m.scores) && m.scores.length >= 2) { my = m.scores[0]; foe = m.scores[1]; }
+      const o = String(m.outcome || '').toLowerCase();
+      const outcome = o.startsWith('w') ? 'W' : o.startsWith('l') ? 'L' : (my > foe ? 'W' : my < foe ? 'L' : 'T');
+
+      const rankType = me.rank_type ?? m.rank_type ?? null;
+      const rank = me.rank ?? m.rank ?? m.rank_after ?? null;
+      const rating = (typeof rank === 'number' && rank >= 1000) ? rank : null;
+      const players = stats.length;
+      let mode = 'unknown';
+      if (src.includes('faceit')) mode = 'faceit';
+      else if (src.includes('wingman') || rankType === 7 || (players >= 2 && players <= 4)) mode = 'wingman';
+      else if (src.includes('competitive') || rankType === 12) mode = 'comp';
+      else if (src.includes('premier') || rankType === 11 || rating || src === 'matchmaking') mode = 'premier';
+
+      const kills = pickNum(me, ['total_kills', 'kills']);
+      const deaths = pickNum(me, ['total_deaths', 'deaths']);
+      return {
+        id: m.id || m.game_id || null, map, mode, outcome,
+        score: (typeof my === 'number' && typeof foe === 'number') ? `${my} : ${foe}` : null,
+        kills, deaths,
+        kd: pickNum(me, ['kd_ratio']) ?? (kills !== null && deaths ? kills / deaths : null),
+        adr: pickNum(me, ['dpr', 'adr']),
+        hs: pickNum(me, ['accuracy_head']),
+        aimAcc: pickNum(me, ['accuracy_enemy_spotted']),
+        flashPer: pickNum(me, ['flashbang_hit_foe_per_flashbang']),
+        heDmg: pickNum(me, ['he_foes_damage_avg']),
+        rating, ratingDelta: null,
+        leetifyRating: me.leetify_rating ?? m.leetify_rating ?? null,
+        hasBannedPlayer: Boolean(m.has_banned_player),
+        finishedAt: m.finished_at || m.created_at || null,
+        dbg: `src=${src || '-'} rank_type=${rankType} rank=${rank} players=${players}`,
+      };
+    }
+
+    function attachRatingDeltas(list) {
+      list.sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt));
+      const prem = list.filter(x => x.mode === 'premier' && x.rating);
+      prem.forEach((x, i) => { x.ratingDelta = prem[i + 1] ? x.rating - prem[i + 1].rating : null; });
+      return list;
+    }
+
+    function renderFaceitLog(list) {
+      const el = document.getElementById('faceit-elo-log');
+      if (!el) return;
+      if (!list || !list.length) { el.innerHTML = '<div class="font-mono text-[11px] text-slate-400">NO FACEIT HISTORY AVAILABLE</div>'; return; }
+      el.innerHTML = list.slice(0, 10).map((r, i) => {
+        const prev = list[i + 1];
+        const d = (prev && r.elo && prev.elo) ? r.elo - prev.elo : null;
+        const dTxt = d === null ? '--' : (d > 0 ? '+' + d : String(d));
+        const dCls = d === null ? 'text-slate-400' : d > 0 ? 'text-emerald-400' : d < 0 ? 'text-rose-400' : 'text-slate-400';
+        const kd = (typeof r.kills === 'number' && typeof r.deaths === 'number') ? `${r.kills}/${r.deaths}` : '';
+        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="text-slate-500 dark:text-slate-300">${formatMapName(r.map)}${r.score ? ' • ' + r.score : ''}</span><span class="flex gap-3"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${r.elo ?? '--'}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
+      }).join('');
+    }
+
+    async function loadCS2Ratings(manualRefresh = false) {
+      const refreshBtn = document.getElementById('cs2-refresh-btn');
+      if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ SYNCING...';
+
+      if (DEFAULT_PREMIER_RATING) {
+        applyPremierBadge(DEFAULT_PREMIER_RATING);
+      }
+      try {
+        if (window.location.protocol === 'file:') {
+          console.info('[SpEsHuL07 Hub] Opened via file:// — run start-local.bat (or python local-preview.py / node local-server.mjs) for full FACEIT + Leetify telemetry.');
+        }
+        const res = await fetch('/.netlify/functions/faceit');
+        if (!res.ok) throw new Error(`Function HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.error && !data.level && !data.elo && !data.premierRating && !data.leetify) {
+          throw new Error(data.error);
+        }
+        applyFaceitBadge(data.level, data.elo, data.profileUrl);
+        applyPremierBadge(data.premierRating ?? DEFAULT_PREMIER_RATING);
+        applyLeetifyTelemetry(data.leetify || null);
+        renderFaceitLog(data.faceitMatches || []);
+      } catch (err) {
+        console.warn('[SpEsHuL07 Hub] Local/Netlify endpoint unavailable, trying direct Leetify fallback:', err.message);
+        applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
+        applyPremierBadge(DEFAULT_PREMIER_RATING);
+        applyLeetifyTelemetry(null);
+      }
+      if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ REFRESH';
+    }
+
+    function updateLuxClock() {
+      const el = document.getElementById('lux-clock');
+      if (!el) return;
+      try {
+        const time = new Date().toLocaleTimeString('en-GB', {
+          timeZone: 'Europe/Luxembourg',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        el.innerText = `${time} LUX`;
+      } catch (e) {
+        el.innerText = 'LUX';
+      }
+    }
+    setInterval(updateLuxClock, 15000);
+    updateLuxClock();
+
+    function imgError(img, consoleName) {
+      if (!img.dataset.retried) {
+        img.dataset.retried = "true";
+        if (consoleName === 'Xbox 360') {
+          img.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/Xbox-360-S-Console-Set.png?width=400';
+          return;
+        } else if (consoleName === 'Switch V1') {
+          img.src = 'https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-Switch-wJoyCons-BlRd-Standing-FL.jpg?width=400';
+          return;
+        }
+      }
+      img.onerror = null;
+      img.src = `https://placehold.co/300x300/191132/a78bfa?text=${encodeURIComponent(consoleName)}`;
+    }
+
+    const primaryImages = {
+      'switch_oled': 'https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo_Switch_OLED.png?width=400',
+      'switch_v1': 'https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-Switch-Console.png?width=400',
+      'ps3': 'https://commons.wikimedia.org/wiki/Special:FilePath/PS3-slim-console.png?width=400',
+      'xbox': 'https://commons.wikimedia.org/wiki/Special:FilePath/Xbox-360-Pro-wController.png?width=400',
+      'wii': 'https://commons.wikimedia.org/wiki/Special:FilePath/Wii_console.png?width=400',
+      '3ds': 'https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-3DS-AquaOpen.png?width=400',
+      'psp': 'https://commons.wikimedia.org/wiki/Special:FilePath/PSP-1000.png?width=400',
+      'dsi': 'https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo-DSi-Bl-Open.png?width=400',
+      'ps4': 'https://commons.wikimedia.org/wiki/Special:FilePath/PS4-Console-wDS4.png?width=400',
+      'xbox_series': 'https://upload.wikimedia.org/wikipedia/commons/9/90/Xbox_Series_X_S_color.svg'
+    };
+
+    function updateCS2Timer() {
+      const now = new Date();
+      let target = new Date();
+      target.setUTCHours(1, 0, 0, 0); 
+      let day = target.getUTCDay();
+      let daysUntilWed = (3 - day + 7) % 7;
+      if (daysUntilWed === 0 && now > target) { daysUntilWed = 7; }
+      target.setUTCDate(target.getUTCDate() + daysUntilWed);
+      
+      const diff = target - now;
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / 1000 / 60) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+      
+      const desktopTimer = document.getElementById('cs2-timer-text');
+      const mobileTimer = document.getElementById('cs2-timer-text-mobile');
+      const timeString = `CS2 RESET: ${d}D ${h}H ${m}M ${s}S`;
+      if (desktopTimer) desktopTimer.innerText = timeString;
+      if (mobileTimer) mobileTimer.innerText = timeString;
+    }
+    setInterval(updateCS2Timer, 1000);
+    updateCS2Timer();
+
+    const gameDatabase = [
+      { title: "Grand Theft Auto IV", console: "xbox", condition: "CIB" },
+      { title: "Wii Sports & Wii Sports Resort", console: "wii", condition: "Loose" },
+      { title: "Bloodborne", console: "ps4", condition: "Loose" },
+      { title: "Forza Horizon 2", console: "xbox_one", condition: "CIB" },
+      { title: "God of War", console: "ps4", condition: "CIB" },
+      { title: "FIFA 18", console: "switch", condition: "CIB" },
+      { title: "Super Mario Odyssey", console: "switch", condition: "CIB" },
+      { title: "FIFA 18", console: "ps4", condition: "CIB" },
+      { title: "The Crew", console: "ps4", condition: "CIB" },
+      { title: "Destiny", console: "ps4", condition: "CIB" },
+      { title: "Grand Theft Auto: Vice City Stories", console: "psp", condition: "Boxed" }
+    ];
+
+    const consoleData = {
+      ps3: {
+        title: "PlayStation 3",
+        subtitle: "HEN / mmCM • External NTFS Library",
+        category: "jailbroken",
+        materials: ["Blue Hard Drive (Optional)"],
+        steps: [
+          { title: "Connect Drive", text: "Plug the <strong>Blue Hard Drive</strong> into the FRONT USB port.<br><span class='text-sm text-slate-400 italic'>*Optional, but required to see your full game library.</span>" },
+          { title: "Power On", text: "Press the power button / Press the PS button on the DualShock 3 Controller." },
+          { title: "Activate Jailbreak", text: "Go to the <strong>Game Column</strong> (Controller Icon). Scroll down and select <strong>mmCM</strong>.<br><span class='text-sm text-slate-400 italic'>Screen may flash black. This is normal.</span>" },
+          { title: "Launch Games", text: "Go back to the <strong>Game Column</strong>. Select the <strong>Controller Icon</strong>. Your games are now visible." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher (Step 1)", text: "Press the PS Button and select 'Quit Game'. <strong>Important:</strong> This takes you back to the standard Sony menu, <em>not</em> the game list." },
+          { title: "Return to Launcher (Step 2)", text: "To pick a new game, you <strong>MUST</strong> scroll to the Game Column and open the <strong>mmCM</strong> app again." },
+          { title: "Power Down", text: "Hold the PS Button, then select 'Turn Off System'." }
+        ]
+      },
+      xbox: {
+        title: "Xbox 360 (Fat)",
+        subtitle: "Aurora Dashboard • USB Exploit (Non-HDMI Phat)",
+        category: "jailbroken",
+        materials: ["USB Stick: 'Xbox 360 Jailbreak Boot'", "Blue Hard Drive (Plug in AFTER Aurora loads)"],
+        steps: [
+          { title: "Connect Boot Stick", text: "Plug in the <strong>USB Stick</strong>.<br><strong class='text-red-400'>DO NOT plug in the Blue Hard Drive yet!</strong>" },
+          { title: "Trigger Glitch", text: "Go to 'My Games' tab and launch <strong>Rock Band</strong>." },
+          { title: "The Critical Wait", text: "Wait for the console to hack itself (1–3 mins).",
+            complex: `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div class="logic-box logic-success"><strong>Scenario A: It Works</strong><p class="text-sm opacity-90 mt-1">Console reboots into 'Aurora' dashboard. Proceed to next step.</p></div><div class="logic-box logic-fail"><strong>Scenario B: It Froze?</strong><p class="text-xs mt-1 opacity-90">If music stops or screen freezes for &gt;2 mins: Turn Console OFF, turn ON, and launch Rock Band again.</p></div></div>`
+          },
+          { title: "Connect Game Drive", text: "Once the <strong>Aurora Dashboard</strong> loads, plug in the <strong>Blue Hard Drive</strong>. Your games will appear." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Xbox Button, select 'Home' to exit the running game." },
+          { title: "Power Down", text: "Hold the Xbox Button, then select 'Turn Off Console'." }
+        ]
+      },
+      wii: {
+        title: "Nintendo Wii",
+        subtitle: "Homebrew • USB Loader GX",
+        category: "jailbroken",
+        materials: ["SD Card"],
+        steps: [
+          { title: "Insert SD", text: "Ensure the SD Card is inserted in the front slot." },
+          { title: "Launch App", text: "Click the <strong>USB Loader GX</strong> channel." },
+          { title: "Select Mode", text: "<strong>When asked</strong>, press 'A' on the remote to select <strong>SD Card Mode</strong>." },
+          { title: "Play", text: "Wait for covers to load. Select a game." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Home Button on the Wii Remote, then select 'Exit to USB Loader GX'." },
+          { title: "Power Down", text: "Press and hold the Power button on the console or Wii Remote." }
+        ]
+      },
+      switch_v1: {
+        title: "Nintendo Switch V1",
+        subtitle: "Unpatched • RCM Loader / Jig",
+        category: "jailbroken",
+        materials: ["RCM Loader", "SD Card"],
+        steps: [
+          { title: "Insert SD", text: "Ensure the <strong>SD Card</strong> is firmly inserted into the console." },
+          { title: "Connect RCM Loader", text: "Console must be <strong>OFF</strong>. Plug <strong>RCM Loader</strong> into bottom USB-C port." },
+          { title: "Boot Sequence", text: "Press Power ONCE. Check the light on the RCM Loader.",
+            complex: `<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3"><div class="logic-box logic-info"><strong>Light = BLUE</strong><p class="text-sm opacity-90 mt-1">Press <strong>+ Button</strong> on loader immediately.</p></div><div class="logic-box logic-fail"><strong>No Light?</strong><p class="text-xs opacity-90 mt-1">1. Remove pink Jig from RCM Loader.<br>2. Slide into Right Joy-Con rail (pins down).<br>3. Hold <strong>Vol Up + Power</strong>.<br>4. When Blue, press <strong>+ Button</strong>.</p></div></div>`
+          },
+          { title: "Select System", text: "Tap <strong>Launch</strong>. Choose your mode:",
+            complex: `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div class="logic-box logic-success"><strong>Option A: EMUMMC CFW</strong><p class="text-sm opacity-90 mt-1"><strong>Play Here.</strong> All games available. Nintendo servers blocked.</p></div><div class="logic-box logic-stock"><strong>Option B: SYSMMC STOCK</strong><p class="text-sm opacity-90 mt-1">Normal Switch. No custom games. Nintendo Online safe.</p></div></div>`
+          }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Home Button, then press X and select 'Close Software'." },
+          { title: "Power Down", text: "Hold the Power Button for a few seconds, then select 'Power Options' and 'Power Off'." },
+          { title: "Switching Modes (CFW <-> Stock)", text: "You must <strong>Fully Power Off</strong> the console, re-insert the RCM Loader and jig, and repeat Steps 1–3." }
+        ]
+      },
+      switch_oled: {
+        title: "Nintendo Switch OLED",
+        subtitle: "Picofly Modchip • Hekate / Atmosphère / Sphaira / DBI",
+        category: "jailbroken",
+        materials: ["SD Card"],
+        steps: [
+          { title: "Insert SD", text: "Ensure the <strong>SD Card</strong> is firmly inserted into the console." },
+          { title: "Power On", text: "Press the <strong>Power Button</strong> once to boot straight into Hekate." },
+          { title: "Select System", text: "Tap <strong>Launch</strong>. Choose your mode:",
+            complex: `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3"><div class="logic-box logic-success"><strong>Option A: EMUMMC CFW</strong><p class="text-sm opacity-90 mt-1"><strong>Play Here.</strong> All games available. Nintendo servers blocked.</p></div><div class="logic-box logic-stock"><strong>Option B: SYSMMC STOCK</strong><p class="text-sm opacity-90 mt-1">Normal Switch. No custom games. Nintendo Online safe.</p></div></div>`
+          }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Home Button, then press X and select 'Close Software'." },
+          { title: "Power Down", text: "Hold the Power Button for a few seconds, then select 'Power Options' and 'Power Off'." },
+          { title: "Switching Modes (CFW <-> Stock)", text: "Simply <strong>Restart</strong> the console—Picofly automatically boots back to Hekate." }
+        ]
+      },
+      '3ds': {
+        title: "Nintendo 3DS / 2DS XL",
+        subtitle: "Luma3DS CFW • 3hs",
+        category: "jailbroken",
+        materials: ["SD Card"],
+        steps: [
+          { title: "Power On", text: "Press the Power button once." },
+          { title: "Play", text: "The main menu loads automatically. Tap any game to play." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Home Button below the screen, then tap 'Close' to exit the game." },
+          { title: "Power Down", text: "Press the Power Button, then tap 'Power Off' on the bottom touch screen." },
+          { title: "Getting More Games", text: "Open the <strong>3hs</strong> app on the home screen to download and install titles directly over Wi-Fi." }
+        ]
+      },
+      psp: {
+        title: "PlayStation Portable",
+        subtitle: "PSP-2000 • ARK-4 CFW • Memory Stick",
+        category: "jailbroken",
+        materials: ["Memory Stick"],
+        steps: [
+          { title: "Power On", text: "Slide the power switch on the right side <strong>UP</strong> and release." },
+          { title: "Find Games", text: "Navigate to the <strong>Game</strong> icon on the XMB menu." },
+          { title: "Launch Menu", text: "Scroll down and select <strong>Memory Stick™</strong>." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the <strong>HOME</strong> button below the screen, then select 'Yes' to quit." },
+          { title: "Power Down", text: "Slide and <strong>HOLD</strong> the power switch UP for 3–5 seconds until the screen turns off." }
+        ]
+      },
+      dsi: {
+        title: "Nintendo DSi",
+        subtitle: "TWiLight Menu++ • SD Boot",
+        category: "jailbroken",
+        materials: ["SD Card"],
+        steps: [
+          { title: "Power On", text: "Press Power button once." },
+          { title: "Play", text: "TWiLight Menu++ loads automatically. Use the D-pad to select games." }
+        ],
+        exitInstructions: [
+          { title: "Return to Launcher", text: "Press the Power Button once (or L + R + Down + B) to return to the menu." },
+          { title: "Power Down", text: "Press and hold the Power Button until the system turns off." }
+        ]
+      },
+      ps4: {
+        title: "PlayStation 4",
+        subtitle: "Official Firmware • Disc / Digital",
+        category: "standard",
+        materials: ["DualShock 4 Controller", "Game Disc (if physical)"],
+        steps: [],
+        exitInstructions: []
+      },
+      xbox_series: {
+        title: "Xbox Series X",
+        subtitle: "Current-Gen • Quick Resume",
+        category: "standard",
+        materials: ["Xbox Wireless Controller", "4K HDMI 2.1 Cable"],
+        steps: [],
+        exitInstructions: []
+      }
+    };
+
+    let currentBrandFilter = 'all';
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(consoleType, interaction) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(interaction === 'click' ? 580 : 440, now);
+      gainNode.gain.setValueAtTime(0.04, now);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    }
+
+    function updateActiveNav(activeKey) {
+      const navMap = {
+        portal: 'nav-portal',
+        cs2: 'nav-cs2',
+        consoles: 'nav-consoles',
+        library: 'nav-library'
+      };
+      Object.entries(navMap).forEach(([key, elId]) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const isActive = key === activeKey;
+        if (key === 'portal') {
+          el.className = isActive
+            ? 'font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-violet-600 text-white dark:bg-violet-500 dark:text-white shadow-sm shadow-violet-600/30 hover:opacity-90 transition-all duration-300'
+            : 'font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-purple-200 dark:border-violet-500/25 bg-white/70 dark:bg-[#191132]/80 text-slate-700 dark:text-violet-200 hover:border-violet-400/60 transition-all duration-300';
+        } else if (key === 'cs2') {
+          el.className = isActive
+            ? 'font-mono text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-500/25 text-amber-500 dark:text-amber-300 shadow-sm shadow-amber-500/20 transition-colors duration-300'
+            : 'font-mono text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 transition-colors duration-300';
+        } else {
+          el.className = isActive
+            ? 'hidden sm:inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-violet-400 bg-violet-500/20 text-violet-700 dark:text-white shadow-sm shadow-violet-500/20 transition-colors duration-300'
+            : 'hidden sm:inline-flex items-center font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-purple-200 dark:border-violet-500/25 bg-white/70 dark:bg-[#191132]/80 text-slate-700 dark:text-violet-200 hover:border-violet-400/60 hover:text-violet-600 dark:hover:text-white transition-colors duration-300';
+        }
+      });
+    }
+
+    function hideAllViews() {
+      ['view-portal', 'view-consoles', 'view-detail', 'view-library', 'view-cs2'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function openPortal() { hideAllViews(); document.getElementById('view-portal').classList.remove('hidden'); updateActiveNav('portal'); }
+    function openConsoleGuides() { hideAllViews(); document.getElementById('view-consoles').classList.remove('hidden'); updateActiveNav('consoles'); }
+    function openCS2Hub() { hideAllViews(); document.getElementById('view-cs2').classList.remove('hidden'); updateActiveNav('cs2'); }
+
+    function loadConsole(id) {
+      const data = consoleData[id];
+      hideAllViews();
+      updateActiveNav('consoles');
+      document.getElementById('view-detail').classList.remove('hidden');
+      document.getElementById('detail-title').innerText = data.title;
+      document.getElementById('detail-subtitle').innerText = data.subtitle || '';
+      document.getElementById('detail-badge').innerText = data.category === 'standard' ? 'System Info' : 'Operation Manual';
+
+      const detailIcon = document.getElementById('current-icon');
+      detailIcon.dataset.retried = "";
+      detailIcon.onerror = function() { imgError(this, data.title); };
+
+      const gridIcon = document.getElementById('img-' + id);
+      if (gridIcon && !gridIcon.src.includes('placehold.co')) {
+        detailIcon.src = gridIcon.src;
+      } else {
+        detailIcon.src = primaryImages[id] || '';
+      }
+
+      if (data.category === 'standard') {
+        document.getElementById('detail-content').innerHTML = `
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-10 text-center space-y-3 shadow-sm shadow-purple-950/10">
+            <div class="text-4xl">🎮</div>
+            <h3 class="text-xl font-bold">Standard Stock System</h3>
+            <p class="text-slate-500 dark:text-slate-400 text-sm max-w-md mx-auto">No custom boot payload or exploit required. Insert disc or launch digital title and play.</p>
+          </div>`;
+      } else {
+        document.getElementById('detail-content').innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <!-- Left Column: Boot Sequence -->
+            <div class="lg:col-span-8 rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-8 shadow-sm shadow-purple-950/10">
+              <h3 class="font-mono text-xs font-bold text-violet-500 uppercase tracking-widest mb-6">// Boot Sequence</h3>
+              <div id="step-software" class="space-y-7"></div>
+            </div>
+
+            <!-- Right Column: Required Hardware + Controls & Shutdown -->
+            <div class="lg:col-span-4 space-y-6">
+              <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 shadow-sm shadow-purple-950/10">
+                <h3 class="font-mono text-xs font-bold text-amber-500 uppercase tracking-widest mb-4">// Required Hardware</h3>
+                <div id="material-list" class="flex flex-col gap-2.5"></div>
+              </div>
+
+              <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 shadow-sm shadow-purple-950/10">
+                <h3 class="font-mono text-xs font-bold text-emerald-500 uppercase tracking-widest mb-4">// Controls & Shutdown</h3>
+                <div id="exit-instructions" class="space-y-4"></div>
+              </div>
+            </div>
+          </div>`;
+
+        const matContainer = document.getElementById('material-list');
+        data.materials.forEach(mat => {
+          matContainer.innerHTML += `<span class="font-mono text-xs px-3 py-2 rounded-lg border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/80 dark:bg-[#110b24]/85 font-semibold">📦 ${mat}</span>`;
+        });
+
+        const stepContainer = document.getElementById('step-software');
+        data.steps.forEach((step, index) => {
+          const stepRow = document.createElement('div');
+          stepRow.className = "flex gap-4";
+          let contentHtml = `<p class="text-base text-slate-700 dark:text-slate-300 leading-relaxed">${step.text}</p>`;
+          if (step.complex) contentHtml += step.complex;
+          stepRow.innerHTML = `<div class="step-circle font-mono">${index + 1}</div><div class="w-full"><h4 class="text-lg font-bold mb-1">${step.title}</h4>${contentHtml}</div>`;
+          stepContainer.appendChild(stepRow);
+        });
+
+        const exitContainer = document.getElementById('exit-instructions');
+        data.exitInstructions.forEach(instruction => {
+          exitContainer.innerHTML += `<div class="border-l-2 border-emerald-500/40 pl-3.5"><h5 class="font-bold text-sm">${instruction.title}</h5><p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${instruction.text}</p></div>`;
+        });
+      }
+    }
+
+    function openLibrary() {
+      hideAllViews();
+      updateActiveNav('library');
+      document.getElementById('view-library').classList.remove('hidden');
+      setBrandFilter('all');
+    }
+
+    function getGameBrand(consoleId) {
+      if (['xbox', 'xbox_one', 'xbox_series'].includes(consoleId)) return 'xbox';
+      if (['ps3', 'ps4', 'psp'].includes(consoleId)) return 'playstation';
+      if (['wii', 'switch', '3ds', 'dsi'].includes(consoleId)) return 'nintendo';
+      return 'other';
+    }
+
+    function setBrandFilter(brand) {
+      currentBrandFilter = brand;
+      document.querySelectorAll('.filter-tab').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('btn-brand-' + brand);
+      if (activeBtn) activeBtn.classList.add('active');
+      filterGames();
+    }
+
+    function filterGames() {
+      const query = document.getElementById('game-search').value.toLowerCase();
+      const filtered = gameDatabase.filter(game => {
+        const matchesSearch = game.title.toLowerCase().includes(query);
+        const gameBrand = getGameBrand(game.console);
+        const matchesBrand = currentBrandFilter === 'all' || gameBrand === currentBrandFilter;
+        return matchesSearch && matchesBrand;
+      });
+      renderLibrary(filtered);
+    }
+
+    function renderLibrary(games = gameDatabase) {
+      const container = document.getElementById('game-list-container');
+      const countEl = document.getElementById('vault-count');
+      container.innerHTML = '';
+      if (countEl) countEl.innerText = `${games.length} ${games.length === 1 ? 'TITLE' : 'TITLES'}`;
+
+      if (games.length === 0) {
+        document.getElementById('no-results').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('no-results').classList.add('hidden');
+
+      const sorted = [...games].sort((a, b) => a.title.localeCompare(b.title));
+
+      sorted.forEach(game => {
+        const row = document.createElement('div');
+        row.className = "p-4 rounded-xl border border-purple-200/80 dark:border-violet-500/20 bg-white/80 dark:bg-[#191132]/80 flex items-center justify-between gap-3 hover:border-violet-400/60 transition-colors duration-300";
+
+        let brandColor = "text-slate-500 border-slate-300 dark:border-white/15";
+        let consoleName = game.console.toUpperCase();
+
+        const gameBrand = getGameBrand(game.console);
+        if (gameBrand === 'xbox') brandColor = "text-green-600 dark:text-green-400 border-green-500/30 bg-green-500/10";
+        if (gameBrand === 'playstation') brandColor = "text-blue-600 dark:text-blue-400 border-blue-500/30 bg-blue-500/10";
+        if (gameBrand === 'nintendo') brandColor = "text-red-600 dark:text-red-400 border-red-500/30 bg-red-500/10";
+
+        if (game.console === 'xbox') consoleName = "Xbox 360";
+        if (game.console === 'xbox_one') consoleName = "Xbox One";
+        if (game.console === 'ps4') consoleName = "PS4";
+        if (game.console === 'psp') consoleName = "PSP";
+        if (game.console === 'wii') consoleName = "Wii";
+        if (game.console === 'switch') consoleName = "Switch";
+
+        let conditionLabel = game.condition;
+        let conditionColor = "text-slate-500";
+        if (game.condition === "CIB") { conditionLabel = "CIB"; conditionColor = "text-emerald-600 dark:text-emerald-400"; }
+        else if (game.condition === "Loose") { conditionLabel = "LOOSE"; conditionColor = "text-amber-600 dark:text-amber-400"; }
+        else if (game.condition === "Boxed") { conditionLabel = "BOXED"; conditionColor = "text-violet-600 dark:text-violet-400"; }
+
+        row.innerHTML = `
+          <div class="font-bold text-base text-slate-900 dark:text-white">${game.title}</div>
+          <div class="flex items-center gap-2.5 font-mono text-xs shrink-0">
+            <span class="font-bold ${conditionColor}">${conditionLabel}</span>
+            <span class="px-2.5 py-0.5 rounded border font-bold ${brandColor}">${consoleName}</span>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = html.classList.contains('dark') ? '☀️' : '🌙';
+    }
+
+
+    // =========================================================================
+    // GITHUB REPOSITORY CONFIG (Optional defaults — can also be set in Admin UI)
+    // =========================================================================
+    const DEFAULT_GITHUB_REPO = {
+      owner: "",          // e.g. "SpEsHuL07" (fill in or set via Admin -> GitHub Sync)
+      repo: "",           // e.g. "speshul07-hub"
+      branch: "main",
+      path: "hub-data.json"
+    };
+
+    const LS_KEYS = {
+      ghConfig: 'speshul07_gh_config_v1',
+      localDraft: 'speshul07_hub_draft_v1',
+      adminUnlocked: 'speshul07_admin_unlocked_v1'
+    };
+
+    const DEFAULT_HUB_DATA = {
+      adminPin: "2058",
+      profile: {
+        location: "LUXEMBOURG",
+        langs: "EN • FR • TR",
+        bio: "Gamer, console modder,tech enthusiast based in Luxembourg.  Into Tech,PC builds, retro handhelds &cars - built this because i was bored :)",
+        rig: 'i7-13700F • RX 7800 XT • 32GB • 34" UW @165hz',
+        laptop: "Zenbook A14 • Snapdragon X2 Elite",
+        workbench: "Kobra 2 Neo • 3D Printing",
+        ride: "2025 Ford Puma Gen-E",
+        steam: "https://steamcommunity.com/profiles/76561199036391901",
+        snapchat: "https://www.snapchat.com/add/selim.ayaydinn",
+        instagram: "https://www.instagram.com/selim.ayaydinn",
+        discord: "https://discord.com/users/606544261420154890/",
+        server: "https://discord.gg/YuBapfHPTY"
+      },
+      cs2Config: JSON.parse(JSON.stringify(CS2_CONFIG)),
+      premierFallback: DEFAULT_PREMIER_RATING,
+      games: JSON.parse(JSON.stringify(gameDatabase)),
+      consoleOverrides: {}
+    };
+
+    let currentHubData = JSON.parse(JSON.stringify(DEFAULT_HUB_DATA));
+
+    function getGitHubConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LS_KEYS.ghConfig) || '{}');
+        return {
+          owner: (saved.owner || DEFAULT_GITHUB_REPO.owner || '').trim(),
+          repo: (saved.repo || DEFAULT_GITHUB_REPO.repo || '').trim(),
+          branch: (saved.branch || DEFAULT_GITHUB_REPO.branch || 'main').trim(),
+          path: (saved.path || DEFAULT_GITHUB_REPO.path || 'hub-data.json').trim(),
+          token: (saved.token || '').trim()
+        };
+      } catch (e) {
+        return { ...DEFAULT_GITHUB_REPO, token: '' };
+      }
+    }
+
+    function applyHubDataToPage(data) {
+      if (!data || typeof data !== 'object') return;
+      currentHubData = {
+        ...DEFAULT_HUB_DATA,
+        ...data,
+        profile: { ...DEFAULT_HUB_DATA.profile, ...(data.profile || {}) },
+        cs2Config: { ...DEFAULT_HUB_DATA.cs2Config, ...(data.cs2Config || {}) },
+        games: Array.isArray(data.games) ? data.games : DEFAULT_HUB_DATA.games,
+        consoleOverrides: data.consoleOverrides || {}
+      };
+
+      // 1. Update Profile & Setup DOM
+      const p = currentHubData.profile;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.innerText = val; };
+      const setHref = (id, val) => { const el = document.getElementById(id); if (el && val) el.href = val; };
+
+      setTxt('portal-location', p.location);
+      setTxt('portal-langs', p.langs);
+      setTxt('portal-bio', p.bio);
+      setTxt('setup-rig', p.rig);
+      setTxt('setup-laptop', p.laptop);
+      setTxt('setup-workbench', p.workbench);
+      setTxt('setup-ride', p.ride);
+      setTxt('setup-kit', currentHubData.cs2Config.cs2Kit || 'Nothing rn :(');
+
+      setHref('social-steam', p.steam);
+      setHref('social-snapchat', p.snapchat);
+      setHref('social-instagram', p.instagram);
+      setHref('social-discord', p.discord);
+      setHref('social-server', p.server);
+
+      // 2. Sync CS2_CONFIG in memory & re-render
+      Object.assign(CS2_CONFIG, currentHubData.cs2Config);
+      renderCS2ConfigVault();
+      if (currentHubData.premierFallback) {
+        applyPremierBadge(currentHubData.premierFallback);
+      }
+
+      // 3. Sync gameDatabase in memory & re-render if library is open
+      gameDatabase.length = 0;
+      currentHubData.games.forEach(g => gameDatabase.push(g));
+      if (!document.getElementById('view-library').classList.contains('hidden')) {
+        filterGames();
+      }
+
+      // 4. Sync consoleOverrides
+      Object.entries(currentHubData.consoleOverrides || {}).forEach(([cid, ov]) => {
+        if (consoleData[cid] && ov) {
+          if (ov.subtitle !== undefined) consoleData[cid].subtitle = ov.subtitle;
+          if (Array.isArray(ov.materials)) consoleData[cid].materials = ov.materials;
+        }
+      });
+    }
+
+    async function loadSharedHubData() {
+      // Step 1: Apply local draft immediately if present so there's zero flash
+      try {
+        const localDraft = localStorage.getItem(LS_KEYS.localDraft);
+        if (localDraft) {
+          applyHubDataToPage(JSON.parse(localDraft));
+        }
+      } catch (e) {}
+
+      // Step 2: Fetch global hub-data.json from site (or raw GitHub fallback) so all visitors get latest
+      const gh = getGitHubConfig();
+      const candidates = [`./${gh.path || 'hub-data.json'}?t=${Date.now()}`];
+      if (gh.owner && gh.repo) {
+        candidates.push(`https://raw.githubusercontent.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/${encodeURIComponent(gh.branch || 'main')}/${gh.path || 'hub-data.json'}?t=${Date.now()}`);
+      }
+
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (res.ok) {
+            const remoteData = await res.json();
+            applyHubDataToPage(remoteData);
+            localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(remoteData));
+            break;
+          }
+        } catch (err) {
+          // Ignore if hub-data.json does not exist yet before first GitHub push
+        }
+      }
+    }
+
+    function updateAdminIndicator() {
+      const dot = document.getElementById('admin-status-dot');
+      const lockBtn = document.getElementById('admin-lock-btn');
+      const isUnlocked = sessionStorage.getItem(LS_KEYS.adminUnlocked) === 'true';
+      if (dot) {
+        dot.className = isUnlocked
+          ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400'
+          : 'w-2 h-2 rounded-full bg-slate-400';
+      }
+      if (lockBtn) {
+        lockBtn.classList.toggle('hidden', !isUnlocked);
+      }
+    }
+
+    function openAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      modal.classList.remove('hidden');
+      setTimeout(() => modal.classList.remove('opacity-0'), 10);
+
+      const isUnlocked = sessionStorage.getItem(LS_KEYS.adminUnlocked) === 'true';
+      document.getElementById('admin-login-view').classList.toggle('hidden', isUnlocked);
+      document.getElementById('admin-dashboard-view').classList.toggle('hidden', !isUnlocked);
+      updateAdminIndicator();
+
+      if (isUnlocked) {
+        populateAdminForm();
+      } else {
+        document.getElementById('admin-login-error').classList.add('hidden');
+        document.getElementById('admin-pin-input').value = '';
+        setTimeout(() => document.getElementById('admin-pin-input').focus(), 50);
+      }
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      modal.classList.add('opacity-0');
+      setTimeout(() => modal.classList.add('hidden'), 300);
+    }
+
+    function unlockAdmin(e) {
+      if (e) e.preventDefault();
+      const entered = (document.getElementById('admin-pin-input').value || '').trim();
+      const expected = String(currentHubData.adminPin || '0707').trim();
+      if (entered === expected) {
+        sessionStorage.setItem(LS_KEYS.adminUnlocked, 'true');
+        document.getElementById('admin-login-view').classList.add('hidden');
+        document.getElementById('admin-dashboard-view').classList.remove('hidden');
+        updateAdminIndicator();
+        populateAdminForm();
+      } else {
+        document.getElementById('admin-login-error').classList.remove('hidden');
+      }
+    }
+
+    function lockAdmin() {
+      sessionStorage.removeItem(LS_KEYS.adminUnlocked);
+      updateAdminIndicator();
+      closeAdminModal();
+    }
+
+    function switchAdminTab(tabKey) {
+      document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.admin-tab-btn').forEach(b => {
+        b.className = 'admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white';
+      });
+      const panel = document.getElementById('admin-tab-' + tabKey);
+      const btn = document.getElementById('admin-tab-btn-' + tabKey);
+      if (panel) panel.classList.remove('hidden');
+      if (btn) btn.className = 'admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-violet-500 text-violet-600 dark:text-violet-300 bg-violet-500/10';
+    }
+
+    function populateAdminForm() {
+      const gh = getGitHubConfig();
+      document.getElementById('gh-owner').value = gh.owner;
+      document.getElementById('gh-repo').value = gh.repo;
+      document.getElementById('gh-branch').value = gh.branch || 'main';
+      document.getElementById('gh-path').value = gh.path || 'hub-data.json';
+      document.getElementById('gh-token').value = gh.token;
+      document.getElementById('adm-new-pin').value = currentHubData.adminPin || '0707';
+
+      const p = currentHubData.profile;
+      document.getElementById('adm-location').value = p.location || '';
+      document.getElementById('adm-langs').value = p.langs || '';
+      document.getElementById('adm-bio').value = p.bio || '';
+      document.getElementById('adm-rig').value = p.rig || '';
+      document.getElementById('adm-laptop').value = p.laptop || '';
+      document.getElementById('adm-workbench').value = p.workbench || '';
+      document.getElementById('adm-ride').value = p.ride || '';
+      document.getElementById('adm-kit').value = currentHubData.cs2Config.cs2Kit || '';
+      document.getElementById('adm-steam').value = p.steam || '';
+      document.getElementById('adm-snapchat').value = p.snapchat || '';
+      document.getElementById('adm-instagram').value = p.instagram || '';
+      document.getElementById('adm-discord').value = p.discord || '';
+      document.getElementById('adm-server').value = p.server || '';
+
+      const c = currentHubData.cs2Config;
+      document.getElementById('adm-cs2-crosshair').value = c.crosshairCode || '';
+      document.getElementById('adm-cs2-dpi').value = c.dpi || '';
+      document.getElementById('adm-cs2-sens').value = c.sensitivity || '';
+      document.getElementById('adm-cs2-zoom').value = c.zoomSensitivity || '';
+      document.getElementById('adm-cs2-res').value = c.resolution || '';
+      document.getElementById('adm-cs2-launch').value = c.launchOptions || '';
+      document.getElementById('adm-cs2-viewmodel').value = c.viewmodelCommands || '';
+      document.getElementById('adm-cs2-premier-fallback').value = currentHubData.premierFallback || '';
+
+      renderAdminGamesList();
+      loadConsoleIntoAdminEditor();
+    }
+
+    function collectFormIntoHubData() {
+      const next = JSON.parse(JSON.stringify(currentHubData));
+      next.adminPin = (document.getElementById('adm-new-pin').value || '0707').trim();
+      next.profile = {
+        location: document.getElementById('adm-location').value.trim(),
+        langs: document.getElementById('adm-langs').value.trim(),
+        bio: document.getElementById('adm-bio').value.trim(),
+        rig: document.getElementById('adm-rig').value.trim(),
+        laptop: document.getElementById('adm-laptop').value.trim(),
+        workbench: document.getElementById('adm-workbench').value.trim(),
+        ride: document.getElementById('adm-ride').value.trim(),
+        steam: document.getElementById('adm-steam').value.trim(),
+        snapchat: document.getElementById('adm-snapchat').value.trim(),
+        instagram: document.getElementById('adm-instagram').value.trim(),
+        discord: document.getElementById('adm-discord').value.trim(),
+        server: document.getElementById('adm-server').value.trim(),
+      };
+      next.cs2Config = {
+        crosshairCode: document.getElementById('adm-cs2-crosshair').value.trim(),
+        dpi: document.getElementById('adm-cs2-dpi').value.trim(),
+        sensitivity: document.getElementById('adm-cs2-sens').value.trim(),
+        zoomSensitivity: document.getElementById('adm-cs2-zoom').value.trim(),
+        resolution: document.getElementById('adm-cs2-res').value.trim(),
+        launchOptions: document.getElementById('adm-cs2-launch').value.trim(),
+        viewmodelCommands: document.getElementById('adm-cs2-viewmodel').value.trim(),
+        cs2Kit: document.getElementById('adm-kit').value.trim() || 'Nothing rn :('
+      };
+      const pf = document.getElementById('adm-cs2-premier-fallback').value.trim();
+      next.premierFallback = pf ? pf : null;
+      return next;
+    }
+
+    function renderAdminGamesList() {
+      const container = document.getElementById('adm-games-list');
+      if (!container) return;
+      if (!currentHubData.games.length) {
+        container.innerHTML = '<div class="p-4 text-center text-slate-400">No games in list.</div>';
+        return;
+      }
+      container.innerHTML = currentHubData.games.map((g, idx) => `
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white/70 dark:bg-[#191132]/70">
+          <div class="truncate">
+            <span class="font-bold text-slate-900 dark:text-white">${g.title}</span>
+            <span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-400 uppercase">${g.console}</span>
+            <span class="ml-1 text-[10px] text-emerald-400 uppercase">${g.condition}</span>
+          </div>
+          <button type="button" onclick="adminRemoveGame(${idx})" class="text-rose-500 hover:text-rose-400 font-bold px-2 py-0.5 rounded border border-rose-500/25">
+            DELETE
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function adminAddGame() {
+      const title = document.getElementById('adm-new-game-title').value.trim();
+      const consoleId = document.getElementById('adm-new-game-console').value;
+      const condition = document.getElementById('adm-new-game-condition').value;
+      if (!title) return;
+      currentHubData.games.unshift({ title, console: consoleId, condition });
+      document.getElementById('adm-new-game-title').value = '';
+      renderAdminGamesList();
+      setAdminStatus(`ADDED "${title}" — CLICK SAVE & PUSH TO PUBLISH`);
+    }
+
+    function adminRemoveGame(idx) {
+      const removed = currentHubData.games.splice(idx, 1);
+      renderAdminGamesList();
+      if (removed[0]) setAdminStatus(`REMOVED "${removed[0].title}" — CLICK SAVE & PUSH TO PUBLISH`);
+    }
+
+    function loadConsoleIntoAdminEditor() {
+      const cid = document.getElementById('adm-console-select').value;
+      const data = consoleData[cid];
+      if (!data) return;
+      document.getElementById('adm-console-subtitle').value = data.subtitle || '';
+      document.getElementById('adm-console-materials').value = (data.materials || []).join(', ');
+    }
+
+    function applyConsoleAdminEdit() {
+      const cid = document.getElementById('adm-console-select').value;
+      const subtitle = document.getElementById('adm-console-subtitle').value.trim();
+      const materials = document.getElementById('adm-console-materials').value
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      currentHubData.consoleOverrides[cid] = { subtitle, materials };
+      if (consoleData[cid]) {
+        consoleData[cid].subtitle = subtitle;
+        consoleData[cid].materials = materials;
+      }
+      setAdminStatus(`UPDATED ${cid.toUpperCase()} IN DRAFT`);
+    }
+
+    function setAdminStatus(msg, isError = false) {
+      const el = document.getElementById('admin-save-status');
+      if (!el) return;
+      el.innerText = msg;
+      el.className = isError
+        ? 'font-mono text-xs text-rose-400 font-bold truncate'
+        : 'font-mono text-xs text-emerald-400 font-bold truncate';
+    }
+
+    function saveGitHubConfigOnly() {
+      const cfg = {
+        owner: document.getElementById('gh-owner').value.trim(),
+        repo: document.getElementById('gh-repo').value.trim(),
+        branch: document.getElementById('gh-branch').value.trim() || 'main',
+        path: document.getElementById('gh-path').value.trim() || 'hub-data.json',
+        token: document.getElementById('gh-token').value.trim()
+      };
+      localStorage.setItem(LS_KEYS.ghConfig, JSON.stringify(cfg));
+      setAdminStatus('✓ GITHUB REPO SETTINGS SAVED IN THIS BROWSER');
+    }
+
+    async function testGitHubConnection() {
+      saveGitHubConfigOnly();
+      const gh = getGitHubConfig();
+      if (!gh.owner || !gh.repo || !gh.token) {
+        setAdminStatus('ENTER OWNER, REPO & TOKEN FIRST', true);
+        return;
+      }
+      setAdminStatus('TESTING GITHUB CONNECTION...');
+      try {
+        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}`, {
+          headers: {
+            'Authorization': `Bearer ${gh.token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const repoInfo = await res.json();
+        const canPush = repoInfo.permissions ? repoInfo.permissions.push : true;
+        setAdminStatus(canPush ? `✓ CONNECTED TO ${repoInfo.full_name} (PUSH ACCESS OK)` : `CONNECTED TO ${repoInfo.full_name} (READ-ONLY TOKEN!)`, !canPush);
+      } catch (err) {
+        setAdminStatus(`GITHUB ERROR: ${err.message}`, true);
+      }
+    }
+
+    function saveAdminDraftLocally() {
+      const updated = collectFormIntoHubData();
+      applyHubDataToPage(updated);
+      localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(updated));
+      setAdminStatus('✓ PREVIEW SAVED LOCALLY (NOT PUSHED TO GITHUB YET)');
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    async function saveAndPushToGitHub() {
+      saveGitHubConfigOnly();
+      const updated = collectFormIntoHubData();
+      applyHubDataToPage(updated);
+      localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(updated));
+
+      const gh = getGitHubConfig();
+      if (!gh.owner || !gh.repo || !gh.token) {
+        switchAdminTab('github');
+        setAdminStatus('FILL IN GITHUB OWNER, REPO & TOKEN TO PUSH GLOBALLY', true);
+        return;
+      }
+
+      const pushBtn = document.getElementById('btn-push-github');
+      if (pushBtn) pushBtn.disabled = true;
+      setAdminStatus('PUSHING HUB-DATA.JSON TO GITHUB...');
+
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${gh.path}`;
+      const headers = {
+        'Authorization': `Bearer ${gh.token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      try {
+        // 1. Check if hub-data.json already exists to grab its current SHA
+        let existingSha = null;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(gh.branch)}`, { headers });
+        if (getRes.ok) {
+          const existingFile = await getRes.json();
+          existingSha = existingFile.sha;
+        } else if (getRes.status !== 404) {
+          throw new Error(`Lookup failed (HTTP ${getRes.status})`);
+        }
+
+        // 2. Commit updated hub-data.json via GitHub Contents API
+        const jsonPretty = JSON.stringify(updated, null, 2) + '\n';
+        const body = {
+          message: 'chore(hub): update hub-data.json via Admin Panel',
+          content: utf8ToBase64(jsonPretty),
+          branch: gh.branch
+        };
+        if (existingSha) body.sha = existingSha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `Push failed (HTTP ${putRes.status})`);
+        }
+
+        const result = await putRes.json();
+        const shortSha = result.commit?.sha ? result.commit.sha.slice(0, 7) : 'OK';
+        setAdminStatus(`🚀 PUSHED TO GITHUB (${shortSha}) — LIVE FOR EVERYONE IN ~15S!`);
+      } catch (err) {
+        setAdminStatus(`PUSH FAILED: ${err.message}`, true);
+      } finally {
+        if (pushBtn) pushBtn.disabled = false;
+      }
+    }
+
+    async function pullFromGitHubNow() {
+      localStorage.removeItem(LS_KEYS.localDraft);
+      await loadSharedHubData();
+      populateAdminForm();
+      setAdminStatus('✓ PULLED LATEST DATA FROM GITHUB / LIVE SITE');
+    }
+
+    function downloadHubDataJson() {
+      const updated = collectFormIntoHubData();
+      const blob = new Blob([JSON.stringify(updated, null, 2) + '\n'], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'hub-data.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setAdminStatus('⬇ DOWNLOADED HUB-DATA.JSON');
+    }
+
+    function resetAllToDefaults() {
+      if (!confirm('Reset all local edits back to built-in defaults?')) return;
+      localStorage.removeItem(LS_KEYS.localDraft);
+      applyHubDataToPage(JSON.parse(JSON.stringify(DEFAULT_HUB_DATA)));
+      populateAdminForm();
+      setAdminStatus('RESET TO BUILT-IN DEFAULTS');
+    }
+
+    window.onload = async () => {
+      openPortal();
+      updateAdminIndicator();
+      renderCS2ConfigVault();
+      await loadSharedHubData();
+      loadCS2Ratings();
+    };
+
+    function openRandomizerModal() {
+      const modal = document.getElementById('randomizer-modal');
+      modal.classList.remove('hidden');
+      setTimeout(() => modal.classList.remove('opacity-0'), 10);
+      document.getElementById('randomizer-step-1').classList.remove('hidden');
+      document.getElementById('randomizer-step-2').classList.add('hidden');
+      document.getElementById('randomizer-step-3').classList.add('hidden');
+    }
+    function closeRandomizerModal() {
+      const modal = document.getElementById('randomizer-modal');
+      modal.classList.add('opacity-0');
+      setTimeout(() => modal.classList.add('hidden'), 500);
+    }
+    function startRandomizer() {
+      const checkboxes = document.querySelectorAll('#randomizer-brand-list input:checked');
+      const selectedBrands = Array.from(checkboxes).map(cb => cb.value);
+      if (selectedBrands.length === 0) { alert("Select at least one shelf."); return; }
+
+      const pool = gameDatabase.filter(g => selectedBrands.includes(getGameBrand(g.console)));
+      if (pool.length === 0) { alert("No games on selected shelves."); return; }
+
+      document.getElementById('randomizer-step-1').classList.add('hidden');
+      document.getElementById('randomizer-step-2').classList.remove('hidden');
+      const roulette = document.getElementById('randomizer-roulette');
+      roulette.innerHTML = '';
+      for (let i = 0; i < 20; i++) {
+        const randomGame = pool[Math.floor(Math.random() * pool.length)];
+        roulette.innerHTML += `<div class="py-3.5 text-center font-mono text-sm font-bold truncate opacity-60">${randomGame.title}</div>`;
+      }
+      roulette.classList.add('animate-roulette');
+      const spinInterval = setInterval(() => playSound('generic', 'click'), 110);
+
+      setTimeout(() => {
+        clearInterval(spinInterval);
+        roulette.classList.remove('animate-roulette');
+        const winner = pool[Math.floor(Math.random() * pool.length)];
+        document.getElementById('randomizer-step-2').classList.add('hidden');
+        document.getElementById('randomizer-step-3').classList.remove('hidden');
+        document.getElementById('random-result-title').innerText = winner.title;
+
+        const brandColors = {
+          'xbox': 'border-green-500/40 text-green-500 bg-green-500/10',
+          'playstation': 'border-blue-500/40 text-blue-500 bg-blue-500/10',
+          'nintendo': 'border-red-500/40 text-red-500 bg-red-500/10'
+        };
+        const resConsole = document.getElementById('random-result-console');
+        resConsole.innerText = winner.console.replace('_', ' ');
+        resConsole.className = `inline-block font-mono px-3 py-0.5 rounded border text-xs font-bold uppercase tracking-wider mb-6 ${brandColors[getGameBrand(winner.console)]}`;
+
+        playSound('ps3', 'click');
+      }, 1800);
+    }
+    function resetRandomizer() {
+      document.getElementById('randomizer-step-3').classList.add('hidden');
+      document.getElementById('randomizer-step-1').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>

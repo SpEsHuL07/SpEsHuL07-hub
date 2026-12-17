@@ -30,7 +30,7 @@ def load_dotenv():
 
 load_dotenv()
 
-FACEIT_API_KEY = os.environ.get("FACEIT_API_KEY", "ba860347-1d14-41cd-9f78-dc443d75d378").strip()
+FACEIT_API_KEY = os.environ.get("FACEIT_API_KEY", "").strip()
 FACEIT_NICKNAME = os.environ.get("FACEIT_NICKNAME", "SpEsHuL07").strip()
 STEAM_ID_64 = os.environ.get("STEAM_ID_64", "76561199036391901").strip()
 LEETIFY_API_KEY = os.environ.get("LEETIFY_API_KEY", "").strip()

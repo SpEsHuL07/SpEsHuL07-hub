@@ -1,0 +1,86 @@
+{
+  "adminPin": "2058",
+  "profile": {
+    "location": "LUXEMBOURG",
+    "langs": "EN • FR • TR",
+    "bio": "Gamer, console modder,tech enthusiast based in Luxembourg.  Into Tech,PC builds, retro handhelds &cars - built this because i was bored :)",
+    "rig": "i7-13700F • RX 7800 XT • 32GB • 34\" UW @165hz",
+    "laptop": "Zenbook A14 • Snapdragon X2 Elite",
+    "workbench": "Kobra 2 Neo • 3D Printing",
+    "ride": "2025 Ford Puma Gen-E",
+    "steam": "https://steamcommunity.com/profiles/76561199036391901",
+    "snapchat": "https://www.snapchat.com/add/selim.ayaydinn",
+    "instagram": "https://www.instagram.com/selim.ayaydinn",
+    "discord": "https://discord.com/users/606544261420154890/",
+    "server": "https://discord.gg/YuBapfHPTY"
+  },
+  "cs2Config": {
+    "crosshairCode": "CSaTx2C7rk3mOaxNSNh9JCskMX8vAD6rEaEUnC83qusjsb",
+    "dpi": "500",
+    "sensitivity": "2.05",
+    "zoomSensitivity": "1",
+    "resolution": "2560x1440 | 16:9",
+    "launchOptions": "-novid +cl_mute_enemy_team 1 +cl_hide_avatar_images 0 +cl_sanitize_player_names 0 +cl_sanitize_muted_players 0",
+    "viewmodelCommands": "viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;",
+    "cs2Kit": "Nothing rn :("
+  },
+  "premierFallback": null,
+  "games": [
+    {
+      "title": "Grand Theft Auto IV",
+      "console": "xbox",
+      "condition": "CIB"
+    },
+    {
+      "title": "Wii Sports & Wii Sports Resort",
+      "console": "wii",
+      "condition": "Loose"
+    },
+    {
+      "title": "Bloodborne",
+      "console": "ps4",
+      "condition": "Loose"
+    },
+    {
+      "title": "Forza Horizon 2",
+      "console": "xbox_one",
+      "condition": "CIB"
+    },
+    {
+      "title": "God of War",
+      "console": "ps4",
+      "condition": "CIB"
+    },
+    {
+      "title": "FIFA 18",
+      "console": "switch",
+      "condition": "CIB"
+    },
+    {
+      "title": "Super Mario Odyssey",
+      "console": "switch",
+      "condition": "CIB"
+    },
+    {
+      "title": "FIFA 18",
+      "console": "ps4",
+      "condition": "CIB"
+    },
+    {
+      "title": "The Crew",
+      "console": "ps4",
+      "condition": "CIB"
+    },
+    {
+      "title": "Destiny",
+      "console": "ps4",
+      "condition": "CIB"
+    },
+    {
+      "title": "Grand Theft Auto: Vice City Stories",
+      "console": "psp",
+      "condition": "Boxed"
+    }
+  ],
+  "consoleOverrides": {}
+}

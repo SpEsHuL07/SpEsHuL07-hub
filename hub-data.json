@@ -22,7 +22,7 @@
     "resolution": "2560x1440 | 16:9",
     "launchOptions": "-novid +cl_mute_enemy_team 1 +cl_hide_avatar_images 0 +cl_sanitize_player_names 0 +cl_sanitize_muted_players 0",
     "viewmodelCommands": "viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;",
-    "cs2Kit": "Nothing rn :("
+    "cs2Kit": "★ Butterfly Knife Stained"
   },
   "premierFallback": null,
   "games": [

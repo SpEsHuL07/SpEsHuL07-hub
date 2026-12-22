@@ -81,7 +81,7 @@
             <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-1.5">
               <div class="font-mono text-xs font-bold text-violet-600 dark:text-violet-300 uppercase">How Global GitHub Saving Works</div>
               <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. Your GitHub token stays strictly in your own browser storage and is never committed.
+                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. When <code>GITHUB_TOKEN</code> and <code>ADMIN_PIN</code> are set in Netlify, pushes run server-side through Netlify so the token never leaves the server; any token typed manually stays only in this browser.
               </p>
             </div>
 
@@ -108,8 +108,9 @@
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB FINE-GRAINED TOKEN (CONTENTS: READ &amp; WRITE)</label>
-                <input type="password" id="gh-token" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx"
+                <input type="password" id="gh-token" oninput="updateGitHubTokenBadge()" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx"
                        class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+                <div id="gh-token-status" class="hidden mt-1.5 text-[11px] font-bold"></div>
               </div>
               <div>
                 <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN (SAVED IN HUB-DATA.JSON)</label>
@@ -1095,6 +1096,9 @@
             </div>
           </div>
 
+          <!-- CS2 Premier History (Netlify Blobs) -->
+          <div id="premier-history-panel"></div>
+
           <!-- Recent Matches Feed -->
           <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-5 shadow-sm shadow-purple-950/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1365,18 +1369,60 @@
       18: 'Global Elite',
     };
 
-    const NON_PREMIER_MAPS = new Set([
-      'de_cache', 'de_office', 'de_italy', 'de_edin', 'de_basalt',
-      'de_thera', 'de_mills', 'de_cobblestone', 'de_canals', 'de_agency',
-      'de_zoo', 'de_abbey', 'de_biome', 'de_subzero', 'de_austria',
-      'de_shipped', 'de_insertion2', 'de_breach', 'de_tuscan', 'de_grail', 'de_jura'
-    ]);
+    const CS2_MAP_ICON_BASE = 'https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images';
+    const CS2_MAP_ICON_ALIASES = {
+      'mirage': 'de_mirage',
+      'inferno': 'de_inferno',
+      'dust2': 'de_dust2',
+      'dust ii': 'de_dust2',
+      'nuke': 'de_nuke',
+      'ancient': 'de_ancient',
+      'anubis': 'de_anubis',
+      'overpass': 'de_overpass',
+      'vertigo': 'de_vertigo',
+      'train': 'de_train',
+      'cache': 'de_cache',
+      'cbble': 'de_cbble',
+      'cobblestone': 'de_cbble',
+      'de_cobblestone': 'de_cbble',
+      'office': 'cs_office',
+      'de_office': 'cs_office',
+      'italy': 'cs_italy',
+      'de_italy': 'cs_italy',
+      'agency': 'cs_agency',
+      'de_agency': 'cs_agency',
+      'edin': 'de_edin',
+      'lake': 'de_lake',
+      'golden': 'de_golden',
+      'grail': 'de_grail',
+      'jura': 'de_jura',
+      'shoots': 'ar_shoots'
+    };
 
-    const WINGMAN_ONLY_MAPS = new Set([
-      'de_lake', 'de_shortdust', 'de_shortnuke', 'de_guard', 'de_elysion',
-      'de_calavera', 'de_pitstop', 'de_prime', 'de_memento', 'de_assembly',
-      'de_palais', 'de_whistle', 'de_brewery', 'de_dogtown'
-    ]);
+    function getCS2MapIconUrl(rawMap) {
+      if (!rawMap) return '';
+      let key = String(rawMap).trim().toLowerCase();
+      if (key.includes('/')) key = key.split('/').pop();
+      if (CS2_MAP_ICON_ALIASES[key]) key = CS2_MAP_ICON_ALIASES[key];
+      else if (!/^(de|cs|ar|dz)_/.test(key)) {
+        key = (key === 'office' || key === 'italy' || key === 'agency')
+          ? `cs_${key}`
+          : `de_${key.replace(/\s+/g, '')}`;
+      }
+      return `${CS2_MAP_ICON_BASE}/${encodeURIComponent(key)}.png`;
+    }
+
+    function getPremierTierTextClass(rawRating) {
+      const n = Number(rawRating);
+      if (!Number.isFinite(n)) return 'text-slate-400';
+      if (n >= 30000) return 'text-amber-400';
+      if (n >= 25000) return 'text-red-400';
+      if (n >= 20000) return 'text-pink-400';
+      if (n >= 15000) return 'text-purple-400';
+      if (n >= 10000) return 'text-blue-400';
+      if (n >= 5000) return 'text-sky-400';
+      return 'text-slate-400';
+    }
 
     function formatCS2Rank(rawRank) {
       if (rawRank === null || rawRank === undefined || rawRank === '') return 'UNRANKED';
@@ -1392,7 +1438,7 @@
     function formatMapName(raw) {
       if (!raw) return 'Unknown Map';
       const clean = String(raw).replace(/^de_/i, '').replace(/^cs_/i, '').replace(/_/g, ' ');
-      return clean.replace(/\w/g, c => c.toUpperCase());
+      return clean.replace(/\b\w/g, c => c.toUpperCase());
     }
 
     function scaleLeetifyRating(rawVal) {
@@ -1453,12 +1499,6 @@
       renderCS2Matches();
     }
 
-    function getMaxScoreFromText(scoreStr) {
-      if (!scoreStr) return 0;
-      const nums = String(scoreStr).split(':').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
-      return nums.length ? Math.max(...nums) : 0;
-    }
-
     function inferMatchMode(m) { return m.mode || 'unknown'; }
 
     function renderCS2Matches() {
@@ -1508,15 +1548,48 @@
           : '';
 
         const num = v => typeof v === 'number' && !isNaN(v);
+        const pct = v => (v >= 0 && v <= 1 ? v * 100 : v);
         const chips = [];
         if (num(m.kills) && num(m.deaths)) chips.push(`<span class="text-slate-600 dark:text-slate-300 font-semibold">${m.kills}/${m.deaths}${num(m.kd) ? ' • ' + m.kd.toFixed(2) + ' K/D' : ''}</span>`);
         if (num(m.adr)) chips.push(`<span>${m.adr.toFixed(0)} ADR</span>`);
-        if (num(m.aimAcc)) chips.push(`<span class="text-violet-400">AIM ${m.aimAcc.toFixed(0)}%</span>`);
-        if (num(m.hs)) chips.push(`<span>HS ${m.hs.toFixed(0)}%</span>`);
+        if (num(m.aimAcc)) chips.push(`<span class="text-violet-400">AIM ${pct(m.aimAcc).toFixed(0)}%</span>`);
+        if (num(m.hs)) chips.push(`<span>HS ${pct(m.hs).toFixed(0)}%</span>`);
         if (num(m.flashPer) || num(m.heDmg)) chips.push(`<span class="text-emerald-400">UTIL ${[num(m.flashPer) ? m.flashPer.toFixed(2) + ' fl/hit' : '', num(m.heDmg) ? m.heDmg.toFixed(0) + ' HE dmg' : ''].filter(Boolean).join(' • ')}</span>`);
-        if (num(m.ratingDelta)) chips.push(`<span class="font-bold ${m.ratingDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.ratingDelta >= 0 ? '▲ +' : '▼ '}${m.ratingDelta} RATING</span>`);
+        if (mode === 'premier' && num(m.rating)) {
+          const premierDelta = typeof window.getPremierDeltaForMatch === 'function'
+            ? window.getPremierDeltaForMatch(m.id)
+            : null;
+          const deltaPart = num(premierDelta)
+            ? ` <span class="${premierDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${premierDelta >= 0 ? '▲ +' : '▼ '}${premierDelta.toLocaleString('en-US')}</span>`
+            : '';
+          chips.push(`<span class="font-bold ${getPremierTierTextClass(m.rating)}">${m.rating.toLocaleString('en-US')}${deltaPart}</span>`);
+        } else if (mode === 'premier') {
+          const premierEntry = m.id && window.__premierHistoryByMatchId
+            ? window.__premierHistoryByMatchId.get(String(m.id))
+            : null;
+          const premierDelta = typeof window.getPremierDeltaForMatch === 'function'
+            ? window.getPremierDeltaForMatch(m.id)
+            : null;
+          if (premierEntry && num(premierEntry.rating)) {
+            const deltaPart = num(premierDelta)
+              ? ` <span class="${premierDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${premierDelta >= 0 ? '▲ +' : '▼ '}${premierDelta.toLocaleString('en-US')}</span>`
+              : '';
+            chips.push(`<span class="font-bold ${getPremierTierTextClass(premierEntry.rating)}">${premierEntry.rating.toLocaleString('en-US')}${deltaPart}</span>`);
+          } else if (num(premierDelta)) {
+            chips.push(`<span class="font-bold ${premierDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${premierDelta >= 0 ? '▲ +' : '▼ '}${premierDelta.toLocaleString('en-US')} RATING</span>`);
+          }
+        } else if (mode === 'faceit' && num(m.rating)) {
+          const deltaPart = num(m.ratingDelta)
+            ? ` <span class="${m.ratingDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${m.ratingDelta >= 0 ? '▲ +' : '▼ '}${m.ratingDelta}</span>`
+            : '';
+          chips.push(`<span class="font-bold text-[#ff5500]">${m.rating.toLocaleString('en-US')} ELO${deltaPart}</span>`);
+        }
         if (location.hash === '#debug' && m.dbg) chips.push(`<span class="text-amber-400">[${m.dbg}]</span>`);
         const kdHtml = chips.join('');
+        const mapIconUrl = getCS2MapIconUrl(m.map);
+        const mapIconHtml = mapIconUrl
+          ? `<img src="${mapIconUrl}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-5 h-5 object-contain shrink-0">`
+          : '';
 
         const ratingHtml = (typeof m.leetifyRating === 'number')
           ? `<span class="font-bold px-2 py-0.5 rounded ${getLeetifyRatingBadgeClasses(m.leetifyRating)}">${formatLeetifyDelta(m.leetifyRating)}</span>`
@@ -1539,7 +1612,7 @@
             <span class="w-7 h-7 rounded-lg border flex items-center justify-center font-mono text-xs font-black shrink-0 ${outcomeBadge}">${m.outcome}</span>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors">${formatMapName(m.map)}</span>
+                <span class="inline-flex items-center gap-1.5 font-bold text-sm text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors">${mapIconHtml}${formatMapName(m.map)}</span>
                 <span class="font-mono text-[10px] px-2 py-0.5 rounded border font-bold ${modeClass}">${modeLabel}</span>
                 ${banBadge}
               </div>
@@ -1558,6 +1631,7 @@
         container.appendChild(row);
       });
     }
+    window.renderCS2Matches = renderCS2Matches;
 
     function applyLeetifyTelemetry(leetify) {
       const statusEl = document.getElementById('leetify-sync-status');
@@ -1590,7 +1664,7 @@
       }
 
       // Recent matches first (so overall Leetify Rating can fallback to recent matches average if needed)
-      cachedLeetifyMatches = Array.isArray(leetify.rawMatches) && leetify.rawMatches.length ? attachRatingDeltas(leetify.rawMatches.map(normalizeClientMatch)) : (Array.isArray(leetify.recentMatches) ? leetify.recentMatches : []);
+      cachedLeetifyMatches = Array.isArray(leetify.recentMatches) ? leetify.recentMatches : [];
       renderCS2Matches();
 
       // KPI Cards
@@ -1741,72 +1815,24 @@
       });
     }
 
-    function pickNum(o, keys) { for (const k of keys) { const v = o && o[k]; if (typeof v === 'number' && !isNaN(v)) return v; } return null; }
-
-    function normalizeClientMatch(m) {
-      const STEAM = '76561199036391901';
-      const map = String(m.map_name || m.map || 'unknown');
-      const src = String(m.data_source || m.matchmaking_type || '').toLowerCase();
-      const stats = Array.isArray(m.stats) ? m.stats : [];
-      const me = stats.find(p => p && String(p.steam64_id) === STEAM) || m;
-      const team = me.initial_team_number ?? me.team_number ?? null;
-      let my = null, foe = null;
-      if (Array.isArray(m.team_scores) && m.team_scores.length >= 2) {
-        const mine = m.team_scores.find(t => t && t.team_number === team) || m.team_scores[0];
-        const opp = m.team_scores.find(t => t !== mine);
-        my = mine && mine.score; foe = opp && opp.score;
-      } else if (Array.isArray(m.scores) && m.scores.length >= 2) { my = m.scores[0]; foe = m.scores[1]; }
-      const o = String(m.outcome || '').toLowerCase();
-      const outcome = o.startsWith('w') ? 'W' : o.startsWith('l') ? 'L' : (my > foe ? 'W' : my < foe ? 'L' : 'T');
-
-      const rankType = me.rank_type ?? m.rank_type ?? null;
-      const rank = me.rank ?? m.rank ?? m.rank_after ?? null;
-      const rating = (typeof rank === 'number' && rank >= 1000) ? rank : null;
-      const players = stats.length;
-      let mode = 'unknown';
-      if (src.includes('faceit')) mode = 'faceit';
-      else if (src.includes('wingman') || rankType === 7 || (players >= 2 && players <= 4)) mode = 'wingman';
-      else if (src.includes('competitive') || rankType === 12) mode = 'comp';
-      else if (src.includes('premier') || rankType === 11 || rating || src === 'matchmaking') mode = 'premier';
-
-      const kills = pickNum(me, ['total_kills', 'kills']);
-      const deaths = pickNum(me, ['total_deaths', 'deaths']);
-      return {
-        id: m.id || m.game_id || null, map, mode, outcome,
-        score: (typeof my === 'number' && typeof foe === 'number') ? `${my} : ${foe}` : null,
-        kills, deaths,
-        kd: pickNum(me, ['kd_ratio']) ?? (kills !== null && deaths ? kills / deaths : null),
-        adr: pickNum(me, ['dpr', 'adr']),
-        hs: pickNum(me, ['accuracy_head']),
-        aimAcc: pickNum(me, ['accuracy_enemy_spotted']),
-        flashPer: pickNum(me, ['flashbang_hit_foe_per_flashbang']),
-        heDmg: pickNum(me, ['he_foes_damage_avg']),
-        rating, ratingDelta: null,
-        leetifyRating: me.leetify_rating ?? m.leetify_rating ?? null,
-        hasBannedPlayer: Boolean(m.has_banned_player),
-        finishedAt: m.finished_at || m.created_at || null,
-        dbg: `src=${src || '-'} rank_type=${rankType} rank=${rank} players=${players}`,
-      };
-    }
-
-    function attachRatingDeltas(list) {
-      list.sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt));
-      const prem = list.filter(x => x.mode === 'premier' && x.rating);
-      prem.forEach((x, i) => { x.ratingDelta = prem[i + 1] ? x.rating - prem[i + 1].rating : null; });
-      return list;
-    }
-
     function renderFaceitLog(list) {
       const el = document.getElementById('faceit-elo-log');
       if (!el) return;
       if (!list || !list.length) { el.innerHTML = '<div class="font-mono text-[11px] text-slate-400">NO FACEIT HISTORY AVAILABLE</div>'; return; }
       el.innerHTML = list.slice(0, 10).map((r, i) => {
         const prev = list[i + 1];
-        const d = (prev && r.elo && prev.elo) ? r.elo - prev.elo : null;
+        const d = (typeof r.eloDelta === 'number')
+          ? r.eloDelta
+          : (prev && r.elo && prev.elo ? r.elo - prev.elo : null);
         const dTxt = d === null ? '--' : (d > 0 ? '+' + d : String(d));
         const dCls = d === null ? 'text-slate-400' : d > 0 ? 'text-emerald-400' : d < 0 ? 'text-rose-400' : 'text-slate-400';
         const kd = (typeof r.kills === 'number' && typeof r.deaths === 'number') ? `${r.kills}/${r.deaths}` : '';
-        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="text-slate-500 dark:text-slate-300">${formatMapName(r.map)}${r.score ? ' • ' + r.score : ''}</span><span class="flex gap-3"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${r.elo ?? '--'}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
+        const iconUrl = getCS2MapIconUrl(r.map);
+        const iconHtml = iconUrl
+          ? `<img src="${iconUrl}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">`
+          : '';
+        const eloTxt = (typeof r.elo === 'number') ? r.elo.toLocaleString('en-US') : '--';
+        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-300 min-w-0 truncate">${iconHtml}<span class="truncate">${formatMapName(r.map)}${r.score ? ' • ' + r.score : ''}</span></span><span class="flex gap-3 shrink-0"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${eloTxt}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
       }).join('');
     }
 
@@ -1828,13 +1854,37 @@
           throw new Error(data.error);
         }
         applyFaceitBadge(data.level, data.elo, data.profileUrl);
-        applyPremierBadge(data.premierRating ?? DEFAULT_PREMIER_RATING);
         applyLeetifyTelemetry(data.leetify || null);
+
+        // If Leetify recentMatches lacked FACEIT games, append FACEIT history rows into Recent Matches
+        if (Array.isArray(data.faceitMatches) && data.faceitMatches.length && !cachedLeetifyMatches.some(m => m.mode === 'faceit')) {
+          cachedLeetifyMatches = [...cachedLeetifyMatches, ...data.faceitMatches.map(fm => ({
+            id: null,
+            map: fm.map || 'de_mirage',
+            mode: 'faceit',
+            outcome: fm.outcome || 'T',
+            score: fm.score || null,
+            kills: fm.kills,
+            deaths: fm.deaths,
+            kd: (typeof fm.kills === 'number' && typeof fm.deaths === 'number' && fm.deaths > 0) ? fm.kills / fm.deaths : null,
+            adr: null, hs: null, aimAcc: null, flashPer: null, heDmg: null,
+            rating: fm.elo, ratingDelta: fm.eloDelta,
+            leetifyRating: null, hasBannedPlayer: false,
+            finishedAt: fm.finishedAt || null
+          }))].sort((a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0));
+          renderCS2Matches();
+        }
+
+        const latestMatchPremier = cachedLeetifyMatches.find(m => m.mode === 'premier' && typeof m.rating === 'number' && m.rating >= 1000)?.rating ?? null;
+        applyPremierBadge(data.premierRating ?? latestMatchPremier ?? currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
         renderFaceitLog(data.faceitMatches || []);
+        if (manualRefresh && typeof window.loadPremierHistory === 'function') {
+          window.loadPremierHistory();
+        }
       } catch (err) {
         console.warn('[SpEsHuL07 Hub] Local/Netlify endpoint unavailable, trying direct Leetify fallback:', err.message);
         applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
-        applyPremierBadge(DEFAULT_PREMIER_RATING);
+        applyPremierBadge(currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
         applyLeetifyTelemetry(null);
       }
       if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ REFRESH';
@@ -2299,8 +2349,8 @@
     // GITHUB REPOSITORY CONFIG (Optional defaults — can also be set in Admin UI)
     // =========================================================================
     const DEFAULT_GITHUB_REPO = {
-      owner: "",          // e.g. "SpEsHuL07" (fill in or set via Admin -> GitHub Sync)
-      repo: "",           // e.g. "speshul07-hub"
+      owner: "speshul07",
+      repo: "speshul07-hub",
       branch: "main",
       path: "hub-data.json"
     };
@@ -2308,7 +2358,18 @@
     const LS_KEYS = {
       ghConfig: 'speshul07_gh_config_v1',
       localDraft: 'speshul07_hub_draft_v1',
-      adminUnlocked: 'speshul07_admin_unlocked_v1'
+      adminUnlocked: 'speshul07_admin_unlocked_v1',
+      adminPin: 'speshul07_admin_pin_v1'
+    };
+
+    let serverGhStatus = {
+      loaded: false,
+      owner: DEFAULT_GITHUB_REPO.owner,
+      repo: DEFAULT_GITHUB_REPO.repo,
+      branch: DEFAULT_GITHUB_REPO.branch,
+      path: DEFAULT_GITHUB_REPO.path,
+      tokenConfigured: false,
+      pinConfigured: false
     };
 
     const DEFAULT_HUB_DATA = {
@@ -2339,14 +2400,68 @@
       try {
         const saved = JSON.parse(localStorage.getItem(LS_KEYS.ghConfig) || '{}');
         return {
-          owner: (saved.owner || DEFAULT_GITHUB_REPO.owner || '').trim(),
-          repo: (saved.repo || DEFAULT_GITHUB_REPO.repo || '').trim(),
-          branch: (saved.branch || DEFAULT_GITHUB_REPO.branch || 'main').trim(),
-          path: (saved.path || DEFAULT_GITHUB_REPO.path || 'hub-data.json').trim(),
+          owner: (saved.owner || serverGhStatus.owner || DEFAULT_GITHUB_REPO.owner || '').trim(),
+          repo: (saved.repo || serverGhStatus.repo || DEFAULT_GITHUB_REPO.repo || '').trim(),
+          branch: (saved.branch || serverGhStatus.branch || DEFAULT_GITHUB_REPO.branch || 'main').trim(),
+          path: (saved.path || serverGhStatus.path || DEFAULT_GITHUB_REPO.path || 'hub-data.json').trim(),
           token: (saved.token || '').trim()
         };
       } catch (e) {
-        return { ...DEFAULT_GITHUB_REPO, token: '' };
+        return {
+          owner: serverGhStatus.owner || DEFAULT_GITHUB_REPO.owner,
+          repo: serverGhStatus.repo || DEFAULT_GITHUB_REPO.repo,
+          branch: serverGhStatus.branch || DEFAULT_GITHUB_REPO.branch,
+          path: serverGhStatus.path || DEFAULT_GITHUB_REPO.path,
+          token: ''
+        };
+      }
+    }
+
+    async function loadServerGitHubStatus() {
+      try {
+        const res = await fetch('/api/github-sync', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const cfg = await res.json();
+        serverGhStatus = {
+          loaded: true,
+          owner: (cfg.owner || DEFAULT_GITHUB_REPO.owner).trim(),
+          repo: (cfg.repo || DEFAULT_GITHUB_REPO.repo).trim(),
+          branch: (cfg.branch || DEFAULT_GITHUB_REPO.branch).trim(),
+          path: (cfg.path || DEFAULT_GITHUB_REPO.path).trim(),
+          tokenConfigured: Boolean(cfg.tokenConfigured),
+          pinConfigured: Boolean(cfg.pinConfigured)
+        };
+      } catch (e) {
+        serverGhStatus.loaded = true;
+      }
+      updateGitHubTokenBadge();
+      return serverGhStatus;
+    }
+
+    function updateGitHubTokenBadge() {
+      const input = document.getElementById('gh-token');
+      const badge = document.getElementById('gh-token-status');
+      if (!badge || !input) return;
+      const manualToken = (input.value || '').trim();
+      if (manualToken) {
+        badge.className = 'mt-1.5 text-[11px] font-bold text-violet-500 dark:text-violet-300';
+        badge.innerText = 'USING MANUAL BROWSER TOKEN OVERRIDE';
+        badge.classList.remove('hidden');
+        input.placeholder = 'github_pat_xxxxxxxxxxxxxxxxxxxx';
+      } else if (serverGhStatus.tokenConfigured && serverGhStatus.pinConfigured) {
+        badge.className = 'mt-1.5 text-[11px] font-bold text-emerald-500';
+        badge.innerText = '✓ AUTO-CONNECTED VIA NETLIFY (GITHUB_TOKEN) — LEAVE BLANK TO USE IT';
+        badge.classList.remove('hidden');
+        input.placeholder = 'Auto-loaded server-side from Netlify GITHUB_TOKEN (leave blank)';
+      } else if (serverGhStatus.tokenConfigured && !serverGhStatus.pinConfigured) {
+        badge.className = 'mt-1.5 text-[11px] font-bold text-amber-500';
+        badge.innerText = '⚠ NETLIFY GITHUB_TOKEN FOUND — SET ADMIN_PIN IN NETLIFY TO ENABLE SERVER PUSH';
+        badge.classList.remove('hidden');
+        input.placeholder = 'Set ADMIN_PIN in Netlify (or paste token here)';
+      } else {
+        badge.classList.add('hidden');
+        badge.innerText = '';
+        input.placeholder = 'github_pat_xxxxxxxxxxxxxxxxxxxx';
       }
     }
 
@@ -2462,10 +2577,24 @@
       if (isUnlocked) {
         populateAdminForm();
       } else {
-        document.getElementById('admin-login-error').classList.add('hidden');
+        const errEl = document.getElementById('admin-login-error');
+        errEl.innerText = 'INCORRECT PIN';
+        errEl.classList.add('hidden');
         document.getElementById('admin-pin-input').value = '';
         setTimeout(() => document.getElementById('admin-pin-input').focus(), 50);
       }
+
+      loadServerGitHubStatus().then(() => {
+        if (sessionStorage.getItem(LS_KEYS.adminUnlocked) === 'true') {
+          const gh = getGitHubConfig();
+          const setIfEmpty = (id, val) => { const el = document.getElementById(id); if (el && !el.value.trim()) el.value = val; };
+          setIfEmpty('gh-owner', gh.owner);
+          setIfEmpty('gh-repo', gh.repo);
+          setIfEmpty('gh-branch', gh.branch || 'main');
+          setIfEmpty('gh-path', gh.path || 'hub-data.json');
+          updateGitHubTokenBadge();
+        }
+      });
     }
 
     function closeAdminModal() {
@@ -2474,23 +2603,56 @@
       setTimeout(() => modal.classList.add('hidden'), 300);
     }
 
-    function unlockAdmin(e) {
+    async function unlockAdmin(e) {
       if (e) e.preventDefault();
       const entered = (document.getElementById('admin-pin-input').value || '').trim();
-      const expected = String(currentHubData.adminPin || '0707').trim();
-      if (entered === expected) {
+      const errEl = document.getElementById('admin-login-error');
+      errEl.innerText = 'INCORRECT PIN';
+      errEl.classList.add('hidden');
+
+      if (!serverGhStatus.loaded) {
+        await loadServerGitHubStatus();
+      }
+
+      let ok = false;
+      if (serverGhStatus.pinConfigured) {
+        try {
+          const res = await fetch('/api/github-sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-pin': entered
+            },
+            body: JSON.stringify({ action: 'verify' })
+          });
+          if (res.ok) {
+            ok = true;
+          } else if (res.status !== 403) {
+            errEl.innerText = `SERVER ERROR (HTTP ${res.status})`;
+          }
+        } catch (err) {
+          errEl.innerText = 'NETWORK ERROR VERIFYING PIN';
+        }
+      } else {
+        const expected = String(currentHubData.adminPin || '0707').trim();
+        ok = entered === expected;
+      }
+
+      if (ok) {
         sessionStorage.setItem(LS_KEYS.adminUnlocked, 'true');
+        sessionStorage.setItem(LS_KEYS.adminPin, entered);
         document.getElementById('admin-login-view').classList.add('hidden');
         document.getElementById('admin-dashboard-view').classList.remove('hidden');
         updateAdminIndicator();
         populateAdminForm();
       } else {
-        document.getElementById('admin-login-error').classList.remove('hidden');
+        errEl.classList.remove('hidden');
       }
     }
 
     function lockAdmin() {
       sessionStorage.removeItem(LS_KEYS.adminUnlocked);
+      sessionStorage.removeItem(LS_KEYS.adminPin);
       updateAdminIndicator();
       closeAdminModal();
     }
@@ -2513,6 +2675,7 @@
       document.getElementById('gh-branch').value = gh.branch || 'main';
       document.getElementById('gh-path').value = gh.path || 'hub-data.json';
       document.getElementById('gh-token').value = gh.token;
+      updateGitHubTokenBadge();
       document.getElementById('adm-new-pin').value = currentHubData.adminPin || '0707';
 
       const p = currentHubData.profile;
@@ -2655,18 +2818,49 @@
         token: document.getElementById('gh-token').value.trim()
       };
       localStorage.setItem(LS_KEYS.ghConfig, JSON.stringify(cfg));
+      updateGitHubTokenBadge();
       setAdminStatus('✓ GITHUB REPO SETTINGS SAVED IN THIS BROWSER');
     }
 
     async function testGitHubConnection() {
       saveGitHubConfigOnly();
+      if (!serverGhStatus.loaded) await loadServerGitHubStatus();
       const gh = getGitHubConfig();
-      if (!gh.owner || !gh.repo || !gh.token) {
-        setAdminStatus('ENTER OWNER, REPO & TOKEN FIRST', true);
+      const useServerProxy = !gh.token && serverGhStatus.tokenConfigured;
+
+      if (!gh.owner || !gh.repo || (!gh.token && !useServerProxy)) {
+        setAdminStatus('ENTER OWNER, REPO & TOKEN FIRST (OR SET GITHUB_TOKEN IN NETLIFY)', true);
         return;
       }
       setAdminStatus('TESTING GITHUB CONNECTION...');
       try {
+        if (useServerProxy) {
+          if (!serverGhStatus.pinConfigured) {
+            throw new Error('Set ADMIN_PIN in Netlify Environment variables to use GITHUB_TOKEN server-side');
+          }
+          const adminPin = (sessionStorage.getItem(LS_KEYS.adminPin) || '').trim();
+          if (!adminPin) {
+            throw new Error('Lock and unlock Admin Panel with your PIN to authenticate server sync');
+          }
+          const res = await fetch('/api/github-sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-pin': adminPin
+            },
+            body: JSON.stringify({ action: 'test', owner: gh.owner, repo: gh.repo })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          setAdminStatus(
+            data.canPush
+              ? `✓ CONNECTED TO ${data.fullName} VIA NETLIFY (PUSH ACCESS OK)`
+              : `CONNECTED TO ${data.fullName} VIA NETLIFY (READ-ONLY TOKEN!)`,
+            !data.canPush
+          );
+          return;
+        }
+
         const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}`, {
           headers: {
             'Authorization': `Bearer ${gh.token}`,
@@ -2702,16 +2896,54 @@
       applyHubDataToPage(updated);
       localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(updated));
 
+      if (!serverGhStatus.loaded) await loadServerGitHubStatus();
       const gh = getGitHubConfig();
-      if (!gh.owner || !gh.repo || !gh.token) {
+      const useServerProxy = !gh.token && serverGhStatus.tokenConfigured;
+
+      if (!gh.owner || !gh.repo || (!gh.token && !useServerProxy)) {
         switchAdminTab('github');
-        setAdminStatus('FILL IN GITHUB OWNER, REPO & TOKEN TO PUSH GLOBALLY', true);
+        setAdminStatus('FILL IN GITHUB OWNER, REPO & TOKEN (OR SET GITHUB_TOKEN IN NETLIFY)', true);
         return;
       }
 
       const pushBtn = document.getElementById('btn-push-github');
       if (pushBtn) pushBtn.disabled = true;
-      setAdminStatus('PUSHING HUB-DATA.JSON TO GITHUB...');
+      setAdminStatus(useServerProxy ? 'PUSHING HUB-DATA.JSON VIA NETLIFY...' : 'PUSHING HUB-DATA.JSON TO GITHUB...');
+
+      if (useServerProxy) {
+        try {
+          if (!serverGhStatus.pinConfigured) {
+            throw new Error('Set ADMIN_PIN in Netlify Environment variables to use GITHUB_TOKEN server-side');
+          }
+          const adminPin = (sessionStorage.getItem(LS_KEYS.adminPin) || '').trim();
+          if (!adminPin) {
+            throw new Error('Lock and unlock Admin Panel with your PIN to authenticate server sync');
+          }
+          const proxyRes = await fetch('/api/github-sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-pin': adminPin
+            },
+            body: JSON.stringify({
+              action: 'push',
+              owner: gh.owner,
+              repo: gh.repo,
+              branch: gh.branch,
+              path: gh.path,
+              data: updated
+            })
+          });
+          const result = await proxyRes.json().catch(() => ({}));
+          if (!proxyRes.ok) throw new Error(result.error || `Push failed (HTTP ${proxyRes.status})`);
+          setAdminStatus(`🚀 PUSHED TO GITHUB VIA NETLIFY (${result.sha || 'OK'}) — LIVE FOR EVERYONE IN ~15S!`);
+        } catch (err) {
+          setAdminStatus(`PUSH FAILED: ${err.message}`, true);
+        } finally {
+          if (pushBtn) pushBtn.disabled = false;
+        }
+        return;
+      }
 
       const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${gh.path}`;
       const headers = {
@@ -2791,6 +3023,7 @@
       openPortal();
       updateAdminIndicator();
       renderCS2ConfigVault();
+      loadServerGitHubStatus();
       await loadSharedHubData();
       loadCS2Ratings();
     };
@@ -2852,5 +3085,6 @@
       document.getElementById('randomizer-step-1').classList.remove('hidden');
     }
   </script>
+  <script src="/js/premier-tracker.js" defer></script>
 </body>
 </html>

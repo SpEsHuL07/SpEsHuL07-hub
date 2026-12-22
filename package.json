@@ -1,0 +1,13 @@
+{
+  "name": "speshul07-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "invoke:poll": "netlify functions:invoke poll-premier"
+  },
+  "dependencies": {
+    "@netlify/blobs": "latest",
+    "@netlify/functions": "latest"
+  }
+}

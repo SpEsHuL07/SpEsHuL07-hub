@@ -4,7 +4,3 @@
 
 [functions]
   node_bundler = "esbuild"
-
-[dev]
-  publish = "."
-  port = 8888

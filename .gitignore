@@ -1,4 +1,7 @@
+node_modules/
 .env
-.netlify
-node_modules
+.env.local
+.env.*
+!.env.example
+.netlify/
 .DS_Store

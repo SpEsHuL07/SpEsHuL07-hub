@@ -1437,7 +1437,8 @@
 
     function formatMapName(raw) {
       if (!raw) return 'Unknown Map';
-      const clean = String(raw).replace(/^de_/i, '').replace(/^cs_/i, '').replace(/_/g, ' ');
+      const clean = String(raw).replace(/^de_/i, '').replace(/^cs_/i, '').replace(/_/g, ' ').trim();
+      if (/^cbble$/i.test(clean)) return 'Cobblestone';
       return clean.replace(/\b\w/g, c => c.toUpperCase());
     }
 

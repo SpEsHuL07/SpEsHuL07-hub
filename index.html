@@ -113,9 +113,10 @@
                 <div id="gh-token-status" class="hidden mt-1.5 text-[11px] font-bold"></div>
               </div>
               <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN (SAVED IN HUB-DATA.JSON)</label>
-                <input type="text" id="adm-new-pin" placeholder="0707"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN</label>
+                <div class="w-full px-3.5 py-2 rounded-lg bg-purple-50/50 dark:bg-[#0e091d]/60 border border-purple-200/70 dark:border-violet-500/20 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  Managed via Netlify <span class="text-violet-500 font-bold">ADMIN_PIN</span> env var
+                </div>
               </div>
               <div class="flex items-end gap-2">
                 <button type="button" onclick="saveGitHubConfigOnly()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
@@ -2372,7 +2373,6 @@
     };
 
     const DEFAULT_HUB_DATA = {
-      adminPin: "2058",
       profile: {
         location: "LUXEMBOURG",
         langs: "EN • FR • TR",
@@ -2676,8 +2676,6 @@
       document.getElementById('gh-path').value = gh.path || 'hub-data.json';
       document.getElementById('gh-token').value = gh.token;
       updateGitHubTokenBadge();
-      const pinField = document.getElementById('adm-new-pin');
-      if (pinField) pinField.value = '';
 
       const p = currentHubData.profile;
       document.getElementById('adm-location').value = p.location || '';
@@ -2710,7 +2708,7 @@
 
     function collectFormIntoHubData() {
       const next = JSON.parse(JSON.stringify(currentHubData));
-      next.adminPin = (document.getElementById('adm-new-pin').value || '0707').trim();
+      delete next.adminPin;
       next.profile = {
         location: document.getElementById('adm-location').value.trim(),
         langs: document.getElementById('adm-langs').value.trim(),

@@ -1553,9 +1553,7 @@
         const chips = [];
         if (num(m.kills) && num(m.deaths)) chips.push(`<span class="text-slate-600 dark:text-slate-300 font-semibold">${m.kills}/${m.deaths}${num(m.kd) ? ' • ' + m.kd.toFixed(2) + ' K/D' : ''}</span>`);
         if (num(m.adr)) chips.push(`<span>${m.adr.toFixed(0)} ADR</span>`);
-        if (num(m.aimAcc)) chips.push(`<span class="text-violet-400">AIM ${pct(m.aimAcc).toFixed(0)}%</span>`);
         if (num(m.hs)) chips.push(`<span>HS ${pct(m.hs).toFixed(0)}%</span>`);
-        if (num(m.flashPer) || num(m.heDmg)) chips.push(`<span class="text-emerald-400">UTIL ${[num(m.flashPer) ? m.flashPer.toFixed(2) + ' fl/hit' : '', num(m.heDmg) ? m.heDmg.toFixed(0) + ' HE dmg' : ''].filter(Boolean).join(' • ')}</span>`);
         if (mode === 'premier' && num(m.rating)) {
           const premierDelta = typeof window.getPremierDeltaForMatch === 'function'
             ? window.getPremierDeltaForMatch(m.id)

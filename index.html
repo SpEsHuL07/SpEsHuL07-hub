@@ -2613,28 +2613,29 @@
         await loadServerGitHubStatus();
       }
 
+      if (!serverGhStatus.pinConfigured) {
+        errEl.innerText = 'SET ADMIN_PIN IN NETLIFY TO UNLOCK';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
       let ok = false;
-      if (serverGhStatus.pinConfigured) {
-        try {
-          const res = await fetch('/api/github-sync', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-admin-pin': entered
-            },
-            body: JSON.stringify({ action: 'verify' })
-          });
-          if (res.ok) {
-            ok = true;
-          } else if (res.status !== 403) {
-            errEl.innerText = `SERVER ERROR (HTTP ${res.status})`;
-          }
-        } catch (err) {
-          errEl.innerText = 'NETWORK ERROR VERIFYING PIN';
+      try {
+        const res = await fetch('/api/github-sync', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': entered
+          },
+          body: JSON.stringify({ action: 'verify' })
+        });
+        if (res.ok) {
+          ok = true;
+        } else if (res.status !== 401 && res.status !== 403) {
+          errEl.innerText = `SERVER ERROR (HTTP ${res.status})`;
         }
-      } else {
-        const expected = String(currentHubData.adminPin || '0707').trim();
-        ok = entered === expected;
+      } catch (err) {
+        errEl.innerText = 'NETWORK ERROR VERIFYING PIN';
       }
 
       if (ok) {
@@ -2675,7 +2676,8 @@
       document.getElementById('gh-path').value = gh.path || 'hub-data.json';
       document.getElementById('gh-token').value = gh.token;
       updateGitHubTokenBadge();
-      document.getElementById('adm-new-pin').value = currentHubData.adminPin || '0707';
+      const pinField = document.getElementById('adm-new-pin');
+      if (pinField) pinField.value = '';
 
       const p = currentHubData.profile;
       document.getElementById('adm-location').value = p.location || '';

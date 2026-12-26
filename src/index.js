@@ -50,6 +50,20 @@ function jsonResponse(payload, status = 200, extraHeaders = {}) {
   });
 }
 
+async function checkAuthRateLimit(request, env, scope) {
+  if (!env.AUTH_RATE_LIMITER) return null;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const { success } = await env.AUTH_RATE_LIMITER.limit({ key: `${scope}:${ip}` });
+  if (!success) {
+    return jsonResponse(
+      { error: "Too many attempts. Please wait a minute and try again." },
+      429,
+      { "Retry-After": "60" }
+    );
+  }
+  return null;
+}
+
 function toNum(v) {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
@@ -997,6 +1011,9 @@ async function handleGithubSync(request, env) {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
+  const limited = await checkAuthRateLimit(request, env, "github-sync");
+  if (limited) return limited;
+
   if (!expectedPin) {
     return jsonResponse(
       {
@@ -1189,6 +1206,9 @@ async function handlePremierRefresh(request, env) {
   if (request.method !== "POST") {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
+
+  const limited = await checkAuthRateLimit(request, env, "premier-refresh");
+  if (limited) return limited;
 
   const expectedToken = getEnv(env, "ADMIN_REFRESH_TOKEN");
   const providedToken = (request.headers.get("x-refresh-token") ?? "").trim();

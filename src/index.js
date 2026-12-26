@@ -1,6 +1,6 @@
 // SpEsHuL07 Hub — Unified Cloudflare Worker
-// Replaces Netlify Functions (faceit, github-sync, poll-premier, premier-history, premier-refresh)
-// + Netlify Blobs (Workers KV binding: env.PREMIER_KV) + static hosting (env.ASSETS -> ./public).
+// Handles API endpoints (/api/faceit, /api/github-sync, /api/premier-history, /api/premier-refresh),
+// scheduled Premier polling (Workers KV binding: env.PREMIER_KV), and static hosting (env.ASSETS -> ./public).
 
 const LEETIFY_BASE = "https://api-public.cs-prod.leetify.com";
 const LEETIFY_TIMEOUT_MS = 10000;
@@ -10,8 +10,8 @@ const KV_LATEST_KEY = "latest";
 const KV_HISTORY_KEY = "history";
 const MAX_HISTORY_ENTRIES = 500;
 
-const DEFAULT_GH_OWNER = "speshul07";
-const DEFAULT_GH_REPO = "speshul07-hub";
+const DEFAULT_GH_OWNER = "SpEsHuL07";
+const DEFAULT_GH_REPO = "SpEsHuL07-hub";
 const DEFAULT_GH_BRANCH = "main";
 const DEFAULT_GH_PATH = "public/hub-data.json";
 const GH_COMMIT_MESSAGE = "chore(hub): update hub-data.json via Admin Panel";
@@ -358,7 +358,7 @@ async function fetchPremierSnapshot(env) {
   const steamId = getEnv(env, "STEAM_ID_64");
   const apiKey = getEnv(env, "LEETIFY_API_KEY");
 
-  if (!steamId) throw new Error("Missing required Worker secret: STEAM_ID_64");
+  if (!steamId) throw new Error("Missing required Worker variable: STEAM_ID_64");
   if (!apiKey) throw new Error("Missing required Worker secret: LEETIFY_API_KEY");
 
   const profile = await leetifyFetch(
@@ -624,7 +624,7 @@ function buildPublicPayload(data, limit = 100) {
   };
 }
 
-// ---------- Endpoint: /api/faceit (& /.netlify/functions/faceit) ----------
+// ---------- Endpoint: /api/faceit ----------
 
 async function handleFaceit(request, env) {
   const headers = {
@@ -848,9 +848,9 @@ async function handleFaceit(request, env) {
       : pData.recent_matches || [];
 
     const normalizedMatches = allRawMatches
-      .slice(0, 30)
       .map((m) => normalizeLeetifyMatch(m, STEAM_ID_64))
-      .sort((a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0));
+      .sort((a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0))
+      .slice(0, 30);
 
     const livePremier = toNum(pData?.ranks?.premier ?? pData?.ranks?.premier_rank);
     const latestMatchPremier =
@@ -888,7 +888,7 @@ async function handleFaceit(request, env) {
 
   const faceitAsRecent = responsePayload.faceitMatches.map((fm) => ({
     id: null,
-    map: fm.map || "de_mirage",
+    map: fm.map || "unknown",
     source: "faceit",
     mode: "faceit",
     outcome: fm.outcome || "T",
@@ -939,6 +939,7 @@ async function handleFaceit(request, env) {
     responsePayload.warnings.length > 0
   ) {
     responsePayload.error = responsePayload.warnings.join(" | ");
+    headers["Cache-Control"] = "no-store";
   }
 
   return new Response(JSON.stringify(responsePayload), { status: 200, headers });
@@ -1261,7 +1262,7 @@ async function runPollPremier(env, cronLabel = "*/15 * * * *") {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const apiPath = url.pathname.replace(/^\/\.netlify\/functions\//, "/api/");
+    const apiPath = url.pathname;
 
     if (apiPath === "/api/faceit") return handleFaceit(request, env);
     if (apiPath === "/api/github-sync") return handleGithubSync(request, env);

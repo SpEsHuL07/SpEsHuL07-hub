@@ -1,6 +1,6 @@
 /**
  * Client widget for SpEsHuL07 Hub CS2 Premier history.
- * Reads GET /api/premier-history (backed by Netlify Blobs + poll-premier.mjs)
+ * Reads GET /api/premier-history (backed by Cloudflare Workers KV + scheduled cron)
  * and exposes window.getPremierDeltaForMatch(matchId) for Recent Matches.
  */
 (() => {
@@ -102,7 +102,7 @@
       container.innerHTML = `
         <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-2 shadow-sm shadow-purple-950/10">
           <div class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</div>
-          <p class="text-sm text-slate-600 dark:text-slate-300">No snapshots saved yet. Deploy to Netlify and trigger <code class="font-mono text-xs text-violet-400">poll-premier</code> once (or wait up to 15 min) to log your baseline rating.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-300">No snapshots saved yet. Trigger <code class="font-mono text-xs text-violet-400">/api/premier-refresh</code> once (or wait up to 15 min for the scheduled Cloudflare Worker cron) to log your baseline rating.</p>
         </div>`;
       return;
     }

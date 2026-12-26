@@ -7,11 +7,10 @@ Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuri
 ### Root
 - `wrangler.jsonc` — Cloudflare Worker configuration (`ASSETS`, `PREMIER_KV`, `AUTH_RATE_LIMITER`, plain `vars`, Workers Cache, observability, and 15-minute cron trigger)
 - `.gitignore` — Prevents local secrets (such as `.dev.vars` or `.env`) from being committed
-- `.env.example` — Optional reference template for required environment variables/secrets
 
 ### Worker Backend (`src/`)
 - `src/index.js` — Unified zero-dependency Cloudflare Worker replacing all legacy serverless functions:
-  - Routes `/api/*` (and legacy `/.netlify/functions/*` paths as a fallback)
+  - Routes `/api/*` endpoints directly
   - Serves static assets from `./public` via `env.ASSETS`
   - Persists Premier rating & match history in `env.PREMIER_KV`
   - Runs the 15-minute scheduled `poll-premier` job via `scheduled()`
@@ -26,7 +25,7 @@ Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuri
 
 | Endpoint / Trigger | Method | Cache / Protection | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/faceit` *(alias: `/.netlify/functions/faceit`)* | `GET` | Edge cached (`max-age=120`) | Returns live FACEIT Data API v4 & Leetify telemetry |
+| `/api/faceit` | `GET` | Edge cached (`max-age=120`) | Returns live FACEIT Data API v4 & Leetify telemetry |
 | `/api/premier-history` | `GET` | Edge cached (`max-age=60`) | Reads persisted Premier rating & match history from Workers KV (`PREMIER_KV`) |
 | `/api/premier-refresh` | `POST` | `no-store`, `x-refresh-token`, rate limited | Triggers an on-demand Leetify telemetry refresh and updates KV |
 | `/api/github-sync` | `GET` / `POST` | `no-store`, `x-admin-pin`, rate limited | Verifies `ADMIN_PIN` and commits `public/hub-data.json` updates via the GitHub Contents API |
@@ -39,6 +38,7 @@ Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuri
 | :--- | :--- |
 | `FACEIT_NICKNAME` | Public FACEIT handle (`SpEsHuL07`) |
 | `STEAM_ID_64` | Public Steam64 identifier (`76561199036391901`) |
+| `PREMIER_RATING` *(optional)* | Manual fallback Premier rating used only if live APIs are offline (not set by default) |
 
 ### Worker Secrets (set in Cloudflare Dashboard → Settings → Variables and Secrets)
 | Secret | Requirement | Description |

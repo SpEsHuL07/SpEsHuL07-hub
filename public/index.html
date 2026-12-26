@@ -81,7 +81,7 @@
             <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-1.5">
               <div class="font-mono text-xs font-bold text-violet-600 dark:text-violet-300 uppercase">How Global GitHub Saving Works</div>
               <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. When <code>GITHUB_TOKEN</code> and <code>ADMIN_PIN</code> are set in Netlify, pushes run server-side through Netlify so the token never leaves the server; any token typed manually stays only in this browser.
+                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">public/hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. When <code>GITHUB_TOKEN</code> and <code>ADMIN_PIN</code> are set in Cloudflare Worker Secrets, pushes run server-side through Cloudflare Workers so the token never leaves the server; any token typed manually stays only in this browser.
               </p>
             </div>
 
@@ -103,7 +103,7 @@
               </div>
               <div>
                 <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">JSON FILE PATH IN REPO</label>
-                <input type="text" id="gh-path" value="hub-data.json" placeholder="hub-data.json"
+                <input type="text" id="gh-path" value="public/hub-data.json" placeholder="public/hub-data.json"
                        class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
               </div>
               <div class="sm:col-span-2">
@@ -115,7 +115,7 @@
               <div>
                 <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN</label>
                 <div class="w-full px-3.5 py-2 rounded-lg bg-purple-50/50 dark:bg-[#0e091d]/60 border border-purple-200/70 dark:border-violet-500/20 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  Managed via Netlify <span class="text-violet-500 font-bold">ADMIN_PIN</span> env var
+                  Managed via Cloudflare <span class="text-violet-500 font-bold">ADMIN_PIN</span> secret
                 </div>
               </div>
               <div class="flex items-end gap-2">
@@ -1097,7 +1097,7 @@
             </div>
           </div>
 
-          <!-- CS2 Premier History (Netlify Blobs) -->
+          <!-- CS2 Premier History (Cloudflare Workers KV) -->
           <div id="premier-history-panel"></div>
 
           <!-- Recent Matches Feed -->
@@ -1266,7 +1266,7 @@
     };
 
     // =========================================================================
-    // CS2 PREMIER RATING CONFIG (Edit here OR set PREMIER_RATING in Netlify Env)
+    // CS2 PREMIER RATING CONFIG (Edit here OR set PREMIER_RATING in Cloudflare Vars)
     // =========================================================================
     const DEFAULT_PREMIER_RATING = null; // Optional manual fallback if APIs are offline
 
@@ -1400,10 +1400,20 @@
       'shoots': 'ar_shoots'
     };
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
     function getCS2MapIconUrl(rawMap) {
       if (!rawMap) return '';
       let key = String(rawMap).trim().toLowerCase();
       if (key.includes('/')) key = key.split('/').pop();
+      if (!key || key === 'unknown') return '';
       if (CS2_MAP_ICON_ALIASES[key]) key = CS2_MAP_ICON_ALIASES[key];
       else if (!/^(de|cs|ar|dz)_/.test(key)) {
         key = (key === 'office' || key === 'italy' || key === 'agency')
@@ -1437,7 +1447,7 @@
     }
 
     function formatMapName(raw) {
-      if (!raw) return 'Unknown Map';
+      if (!raw || String(raw).trim().toLowerCase() === 'unknown') return 'Unknown Map';
       const clean = String(raw).replace(/^de_/i, '').replace(/^cs_/i, '').replace(/_/g, ' ').trim();
       if (/^cbble$/i.test(clean)) return 'Cobblestone';
       return clean.replace(/\b\w/g, c => c.toUpperCase());
@@ -1584,7 +1594,7 @@
             : '';
           chips.push(`<span class="font-bold text-[#ff5500]">${m.rating.toLocaleString('en-US')} ELO${deltaPart}</span>`);
         }
-        if (location.hash === '#debug' && m.dbg) chips.push(`<span class="text-amber-400">[${m.dbg}]</span>`);
+        if (location.hash === '#debug' && m.dbg) chips.push(`<span class="text-amber-400">[${escapeHtml(m.dbg)}]</span>`);
         const kdHtml = chips.join('');
         const mapIconUrl = getCS2MapIconUrl(m.map);
         const mapIconHtml = mapIconUrl
@@ -1609,10 +1619,10 @@
         row.className = 'p-3.5 rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/70 dark:bg-[#110b24]/85 hover:border-violet-400/60 flex items-center justify-between gap-3 transition-colors duration-200 group';
         row.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
-            <span class="w-7 h-7 rounded-lg border flex items-center justify-center font-mono text-xs font-black shrink-0 ${outcomeBadge}">${m.outcome}</span>
+            <span class="w-7 h-7 rounded-lg border flex items-center justify-center font-mono text-xs font-black shrink-0 ${outcomeBadge}">${escapeHtml(m.outcome)}</span>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center gap-1.5 font-bold text-sm text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors">${mapIconHtml}${formatMapName(m.map)}</span>
+                <span class="inline-flex items-center gap-1.5 font-bold text-sm text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors">${mapIconHtml}${escapeHtml(formatMapName(m.map))}</span>
                 <span class="font-mono text-[10px] px-2 py-0.5 rounded border font-bold ${modeClass}">${modeLabel}</span>
                 ${banBadge}
               </div>
@@ -1624,7 +1634,7 @@
           </div>
           <div class="flex items-center gap-3 font-mono text-xs shrink-0">
             ${ratingHtml}
-            <span class="font-black text-sm text-slate-800 dark:text-slate-100">${m.score || '--'}</span>
+            <span class="font-black text-sm text-slate-800 dark:text-slate-100">${escapeHtml(m.score || '--')}</span>
             <span class="text-slate-400 group-hover:text-violet-400">&nearr;</span>
           </div>
         `;
@@ -1832,7 +1842,7 @@
           ? `<img src="${iconUrl}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">`
           : '';
         const eloTxt = (typeof r.elo === 'number') ? r.elo.toLocaleString('en-US') : '--';
-        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-300 min-w-0 truncate">${iconHtml}<span class="truncate">${formatMapName(r.map)}${r.score ? ' • ' + r.score : ''}</span></span><span class="flex gap-3 shrink-0"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${eloTxt}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
+        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-300 min-w-0 truncate">${iconHtml}<span class="truncate">${escapeHtml(formatMapName(r.map))}${r.score ? ' • ' + escapeHtml(r.score) : ''}</span></span><span class="flex gap-3 shrink-0"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${eloTxt}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
       }).join('');
     }
 
@@ -1845,10 +1855,10 @@
       }
       try {
         if (window.location.protocol === 'file:') {
-          console.info('[SpEsHuL07 Hub] Opened via file:// — run start-local.bat (or python local-preview.py / node local-server.mjs) for full FACEIT + Leetify telemetry.');
+          console.info('[SpEsHuL07 Hub] Opened via file:// — run npx wrangler dev for full FACEIT + Leetify telemetry.');
         }
-        const res = await fetch('/.netlify/functions/faceit');
-        if (!res.ok) throw new Error(`Function HTTP ${res.status}`);
+        const res = await fetch('/api/faceit');
+        if (!res.ok) throw new Error(`API HTTP ${res.status}`);
         const data = await res.json();
         if (data.error && !data.level && !data.elo && !data.premierRating && !data.leetify) {
           throw new Error(data.error);
@@ -1860,7 +1870,7 @@
         if (Array.isArray(data.faceitMatches) && data.faceitMatches.length && !cachedLeetifyMatches.some(m => m.mode === 'faceit')) {
           cachedLeetifyMatches = [...cachedLeetifyMatches, ...data.faceitMatches.map(fm => ({
             id: null,
-            map: fm.map || 'de_mirage',
+            map: fm.map || 'unknown',
             mode: 'faceit',
             outcome: fm.outcome || 'T',
             score: fm.score || null,
@@ -1882,7 +1892,7 @@
           window.loadPremierHistory();
         }
       } catch (err) {
-        console.warn('[SpEsHuL07 Hub] Local/Netlify endpoint unavailable, trying direct Leetify fallback:', err.message);
+        console.warn('[SpEsHuL07 Hub] Local/Cloudflare API endpoint unavailable, using fallback:', err.message);
         applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
         applyPremierBadge(currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
         applyLeetifyTelemetry(null);
@@ -2328,10 +2338,10 @@
         else if (game.condition === "Boxed") { conditionLabel = "BOXED"; conditionColor = "text-violet-600 dark:text-violet-400"; }
 
         row.innerHTML = `
-          <div class="font-bold text-base text-slate-900 dark:text-white">${game.title}</div>
+          <div class="font-bold text-base text-slate-900 dark:text-white">${escapeHtml(game.title)}</div>
           <div class="flex items-center gap-2.5 font-mono text-xs shrink-0">
-            <span class="font-bold ${conditionColor}">${conditionLabel}</span>
-            <span class="px-2.5 py-0.5 rounded border font-bold ${brandColor}">${consoleName}</span>
+            <span class="font-bold ${conditionColor}">${escapeHtml(conditionLabel)}</span>
+            <span class="px-2.5 py-0.5 rounded border font-bold ${brandColor}">${escapeHtml(consoleName)}</span>
           </div>
         `;
         container.appendChild(row);
@@ -2349,10 +2359,10 @@
     // GITHUB REPOSITORY CONFIG (Optional defaults — can also be set in Admin UI)
     // =========================================================================
     const DEFAULT_GITHUB_REPO = {
-      owner: "speshul07",
-      repo: "speshul07-hub",
+      owner: "SpEsHuL07",
+      repo: "SpEsHuL07-hub",
       branch: "main",
-      path: "hub-data.json"
+      path: "public/hub-data.json"
     };
 
     const LS_KEYS = {
@@ -2395,6 +2405,27 @@
 
     let currentHubData = JSON.parse(JSON.stringify(DEFAULT_HUB_DATA));
 
+    function normalizeRepoJsonPath(rawPath) {
+      const cleaned = String(rawPath || serverGhStatus.path || DEFAULT_GITHUB_REPO.path || 'public/hub-data.json')
+        .trim()
+        .replace(/^\/+/, '');
+      if (cleaned === 'hub-data.json' && (serverGhStatus.path || DEFAULT_GITHUB_REPO.path) === 'public/hub-data.json') {
+        return 'public/hub-data.json';
+      }
+      return cleaned || 'public/hub-data.json';
+    }
+
+    function getLocalAssetPath(repoPath) {
+      return normalizeRepoJsonPath(repoPath).replace(/^public\/+/, '');
+    }
+
+    function encodeRepoPath(filePath) {
+      return normalizeRepoJsonPath(filePath)
+        .split('/')
+        .map(seg => encodeURIComponent(seg))
+        .join('/');
+    }
+
     function getGitHubConfig() {
       try {
         const saved = JSON.parse(localStorage.getItem(LS_KEYS.ghConfig) || '{}');
@@ -2402,7 +2433,7 @@
           owner: (saved.owner || serverGhStatus.owner || DEFAULT_GITHUB_REPO.owner || '').trim(),
           repo: (saved.repo || serverGhStatus.repo || DEFAULT_GITHUB_REPO.repo || '').trim(),
           branch: (saved.branch || serverGhStatus.branch || DEFAULT_GITHUB_REPO.branch || 'main').trim(),
-          path: (saved.path || serverGhStatus.path || DEFAULT_GITHUB_REPO.path || 'hub-data.json').trim(),
+          path: normalizeRepoJsonPath(saved.path || serverGhStatus.path || DEFAULT_GITHUB_REPO.path),
           token: (saved.token || '').trim()
         };
       } catch (e) {
@@ -2410,7 +2441,7 @@
           owner: serverGhStatus.owner || DEFAULT_GITHUB_REPO.owner,
           repo: serverGhStatus.repo || DEFAULT_GITHUB_REPO.repo,
           branch: serverGhStatus.branch || DEFAULT_GITHUB_REPO.branch,
-          path: serverGhStatus.path || DEFAULT_GITHUB_REPO.path,
+          path: normalizeRepoJsonPath(serverGhStatus.path || DEFAULT_GITHUB_REPO.path),
           token: ''
         };
       }
@@ -2449,14 +2480,14 @@
         input.placeholder = 'github_pat_xxxxxxxxxxxxxxxxxxxx';
       } else if (serverGhStatus.tokenConfigured && serverGhStatus.pinConfigured) {
         badge.className = 'mt-1.5 text-[11px] font-bold text-emerald-500';
-        badge.innerText = '✓ AUTO-CONNECTED VIA NETLIFY (GITHUB_TOKEN) — LEAVE BLANK TO USE IT';
+        badge.innerText = '✓ AUTO-CONNECTED VIA CLOUDFLARE (GITHUB_TOKEN) — LEAVE BLANK TO USE IT';
         badge.classList.remove('hidden');
-        input.placeholder = 'Auto-loaded server-side from Netlify GITHUB_TOKEN (leave blank)';
+        input.placeholder = 'Auto-loaded server-side from Cloudflare GITHUB_TOKEN (leave blank)';
       } else if (serverGhStatus.tokenConfigured && !serverGhStatus.pinConfigured) {
         badge.className = 'mt-1.5 text-[11px] font-bold text-amber-500';
-        badge.innerText = '⚠ NETLIFY GITHUB_TOKEN FOUND — SET ADMIN_PIN IN NETLIFY TO ENABLE SERVER PUSH';
+        badge.innerText = '⚠ CLOUDFLARE GITHUB_TOKEN FOUND — SET ADMIN_PIN IN CLOUDFLARE TO ENABLE SERVER PUSH';
         badge.classList.remove('hidden');
-        input.placeholder = 'Set ADMIN_PIN in Netlify (or paste token here)';
+        input.placeholder = 'Set ADMIN_PIN in Cloudflare (or paste token here)';
       } else {
         badge.classList.add('hidden');
         badge.innerText = '';
@@ -2527,11 +2558,13 @@
         }
       } catch (e) {}
 
-      // Step 2: Fetch global hub-data.json from site (or raw GitHub fallback) so all visitors get latest
+      // Step 2: Fetch global hub-data.json from static root (or raw GitHub fallback using repo path)
       const gh = getGitHubConfig();
-      const candidates = [`./${gh.path || 'hub-data.json'}?t=${Date.now()}`];
+      const repoPath = normalizeRepoJsonPath(gh.path);
+      const localPath = getLocalAssetPath(repoPath);
+      const candidates = [`./${localPath}?t=${Date.now()}`];
       if (gh.owner && gh.repo) {
-        candidates.push(`https://raw.githubusercontent.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/${encodeURIComponent(gh.branch || 'main')}/${gh.path || 'hub-data.json'}?t=${Date.now()}`);
+        candidates.push(`https://raw.githubusercontent.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/${encodeURIComponent(gh.branch || 'main')}/${encodeRepoPath(repoPath)}?t=${Date.now()}`);
       }
 
       for (const url of candidates) {
@@ -2590,7 +2623,7 @@
           setIfEmpty('gh-owner', gh.owner);
           setIfEmpty('gh-repo', gh.repo);
           setIfEmpty('gh-branch', gh.branch || 'main');
-          setIfEmpty('gh-path', gh.path || 'hub-data.json');
+          setIfEmpty('gh-path', normalizeRepoJsonPath(gh.path));
           updateGitHubTokenBadge();
         }
       });
@@ -2614,7 +2647,7 @@
       }
 
       if (!serverGhStatus.pinConfigured) {
-        errEl.innerText = 'SET ADMIN_PIN IN NETLIFY TO UNLOCK';
+        errEl.innerText = 'SET ADMIN_PIN IN CLOUDFLARE TO UNLOCK';
         errEl.classList.remove('hidden');
         return;
       }
@@ -2673,7 +2706,7 @@
       document.getElementById('gh-owner').value = gh.owner;
       document.getElementById('gh-repo').value = gh.repo;
       document.getElementById('gh-branch').value = gh.branch || 'main';
-      document.getElementById('gh-path').value = gh.path || 'hub-data.json';
+      document.getElementById('gh-path').value = normalizeRepoJsonPath(gh.path);
       document.getElementById('gh-token').value = gh.token;
       updateGitHubTokenBadge();
 
@@ -2748,9 +2781,9 @@
       container.innerHTML = currentHubData.games.map((g, idx) => `
         <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white/70 dark:bg-[#191132]/70">
           <div class="truncate">
-            <span class="font-bold text-slate-900 dark:text-white">${g.title}</span>
-            <span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-400 uppercase">${g.console}</span>
-            <span class="ml-1 text-[10px] text-emerald-400 uppercase">${g.condition}</span>
+            <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(g.title)}</span>
+            <span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-400 uppercase">${escapeHtml(g.console)}</span>
+            <span class="ml-1 text-[10px] text-emerald-400 uppercase">${escapeHtml(g.condition)}</span>
           </div>
           <button type="button" onclick="adminRemoveGame(${idx})" class="text-rose-500 hover:text-rose-400 font-bold px-2 py-0.5 rounded border border-rose-500/25">
             DELETE
@@ -2813,7 +2846,7 @@
         owner: document.getElementById('gh-owner').value.trim(),
         repo: document.getElementById('gh-repo').value.trim(),
         branch: document.getElementById('gh-branch').value.trim() || 'main',
-        path: document.getElementById('gh-path').value.trim() || 'hub-data.json',
+        path: normalizeRepoJsonPath(document.getElementById('gh-path').value),
         token: document.getElementById('gh-token').value.trim()
       };
       localStorage.setItem(LS_KEYS.ghConfig, JSON.stringify(cfg));
@@ -2828,14 +2861,14 @@
       const useServerProxy = !gh.token && serverGhStatus.tokenConfigured;
 
       if (!gh.owner || !gh.repo || (!gh.token && !useServerProxy)) {
-        setAdminStatus('ENTER OWNER, REPO & TOKEN FIRST (OR SET GITHUB_TOKEN IN NETLIFY)', true);
+        setAdminStatus('ENTER OWNER, REPO & TOKEN FIRST (OR SET GITHUB_TOKEN IN CLOUDFLARE)', true);
         return;
       }
       setAdminStatus('TESTING GITHUB CONNECTION...');
       try {
         if (useServerProxy) {
           if (!serverGhStatus.pinConfigured) {
-            throw new Error('Set ADMIN_PIN in Netlify Environment variables to use GITHUB_TOKEN server-side');
+            throw new Error('Set ADMIN_PIN in Cloudflare Worker Secrets to use GITHUB_TOKEN server-side');
           }
           const adminPin = (sessionStorage.getItem(LS_KEYS.adminPin) || '').trim();
           if (!adminPin) {
@@ -2853,8 +2886,8 @@
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           setAdminStatus(
             data.canPush
-              ? `✓ CONNECTED TO ${data.fullName} VIA NETLIFY (PUSH ACCESS OK)`
-              : `CONNECTED TO ${data.fullName} VIA NETLIFY (READ-ONLY TOKEN!)`,
+              ? `✓ CONNECTED TO ${data.fullName} VIA CLOUDFLARE (PUSH ACCESS OK)`
+              : `CONNECTED TO ${data.fullName} VIA CLOUDFLARE (READ-ONLY TOKEN!)`,
             !data.canPush
           );
           return;
@@ -2901,18 +2934,18 @@
 
       if (!gh.owner || !gh.repo || (!gh.token && !useServerProxy)) {
         switchAdminTab('github');
-        setAdminStatus('FILL IN GITHUB OWNER, REPO & TOKEN (OR SET GITHUB_TOKEN IN NETLIFY)', true);
+        setAdminStatus('FILL IN GITHUB OWNER, REPO & TOKEN (OR SET GITHUB_TOKEN IN CLOUDFLARE)', true);
         return;
       }
 
       const pushBtn = document.getElementById('btn-push-github');
       if (pushBtn) pushBtn.disabled = true;
-      setAdminStatus(useServerProxy ? 'PUSHING HUB-DATA.JSON VIA NETLIFY...' : 'PUSHING HUB-DATA.JSON TO GITHUB...');
+      setAdminStatus(useServerProxy ? 'PUSHING HUB-DATA.JSON VIA CLOUDFLARE...' : 'PUSHING HUB-DATA.JSON TO GITHUB...');
 
       if (useServerProxy) {
         try {
           if (!serverGhStatus.pinConfigured) {
-            throw new Error('Set ADMIN_PIN in Netlify Environment variables to use GITHUB_TOKEN server-side');
+            throw new Error('Set ADMIN_PIN in Cloudflare Worker Secrets to use GITHUB_TOKEN server-side');
           }
           const adminPin = (sessionStorage.getItem(LS_KEYS.adminPin) || '').trim();
           if (!adminPin) {
@@ -2935,7 +2968,7 @@
           });
           const result = await proxyRes.json().catch(() => ({}));
           if (!proxyRes.ok) throw new Error(result.error || `Push failed (HTTP ${proxyRes.status})`);
-          setAdminStatus(`🚀 PUSHED TO GITHUB VIA NETLIFY (${result.sha || 'OK'}) — LIVE FOR EVERYONE IN ~15S!`);
+          setAdminStatus(`🚀 PUSHED TO GITHUB VIA CLOUDFLARE (${result.sha || 'OK'}) — LIVE FOR EVERYONE IN ~15S!`);
         } catch (err) {
           setAdminStatus(`PUSH FAILED: ${err.message}`, true);
         } finally {
@@ -2944,7 +2977,7 @@
         return;
       }
 
-      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${gh.path}`;
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${encodeRepoPath(gh.path)}`;
       const headers = {
         'Authorization': `Bearer ${gh.token}`,
         'Accept': 'application/vnd.github+json',
@@ -3054,7 +3087,7 @@
       roulette.innerHTML = '';
       for (let i = 0; i < 20; i++) {
         const randomGame = pool[Math.floor(Math.random() * pool.length)];
-        roulette.innerHTML += `<div class="py-3.5 text-center font-mono text-sm font-bold truncate opacity-60">${randomGame.title}</div>`;
+        roulette.innerHTML += `<div class="py-3.5 text-center font-mono text-sm font-bold truncate opacity-60">${escapeHtml(randomGame.title)}</div>`;
       }
       roulette.classList.add('animate-roulette');
       const spinInterval = setInterval(() => playSound('generic', 'click'), 110);

@@ -8,7 +8,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/.netlify/functions/*"]
+    "run_worker_first": ["/api/*"]
   },
   "kv_namespaces": [
     {

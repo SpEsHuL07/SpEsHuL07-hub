@@ -5,7 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
   <title>SpEsHuL07 Hub</title>
+  <meta name="description" content="Gamer, console modder &amp; tech enthusiast based in Luxembourg — PC builds, retro handhelds, 3D printing &amp; cars.">
+  <meta name="theme-color" content="#7c3aed">
+  <meta name="apple-mobile-web-app-title" content="SpEsHuL07">
+  <link rel="canonical" href="https://speshul07.win/">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>">
+
+  <!-- Open Graph / Discord Embed -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SpEsHuL07 Hub">
+  <meta property="og:title" content="SpEsHuL07 Hub">
+  <meta property="og:description" content="Gamer, console modder &amp; tech enthusiast based in Luxembourg — PC builds, retro handhelds, 3D printing &amp; cars.">
+  <meta property="og:url" content="https://speshul07.win/">
+  <meta property="og:image" content="https://speshul07.win/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="SpEsHuL07 Hub — CS2 Command, TV Series, CFW Guides &amp; Game Vault">
+
+  <!-- Twitter/X Card (enables wide banner embed in Discord) -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SpEsHuL07 Hub">
+  <meta name="twitter:description" content="Gamer, console modder &amp; tech enthusiast based in Luxembourg — PC builds, retro handhelds, 3D printing &amp; cars.">
+  <meta name="twitter:image" content="https://speshul07.win/og-image.png">
+  <meta name="twitter:image:alt" content="SpEsHuL07 Hub — CS2 Command, TV Series, CFW Guides &amp; Game Vault">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -186,7 +211,7 @@
         </div>
       </div>
       
-      <!-- Right Nav (Ordered: Home + 1. CS2, 2. Consoles, 3. Library) -->
+      <!-- Right Nav -->
       <div class="flex items-center gap-1.5 sm:gap-2.5">
         <button id="nav-portal" onclick="openPortal()" class="font-mono text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-violet-600 text-white dark:bg-violet-500 dark:text-white shadow-sm shadow-violet-600/30 hover:opacity-90 transition-all duration-300">
           Home
@@ -354,7 +379,7 @@
         </div>
       </section>
 
-      <!-- Widescreen Directory Cards (Ordered: 1. CS2, 2. Consoles, 3. Library) -->
+      <!-- Widescreen Directory Cards (Ordered: 1. CS2, 2. TV Series, 3. Console CFW, 4. Game Vault) -->
       <section class="space-y-4">
         <div class="flex items-center justify-between">
           <div class="font-mono text-[11px] uppercase tracking-widest text-violet-600 dark:text-violet-400 font-bold">
@@ -367,7 +392,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           <!-- Card 01: CS2 Command & Leetify Telemetry -->
-          <div onclick="openCS2Hub()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-amber-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+          <a href="#cs2" onclick="return handleCardLinkClick(event, openCS2Hub)" class="console-card no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-amber-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500/70 via-violet-500/50 to-transparent opacity-80"></div>
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
@@ -381,48 +406,14 @@
                 Live Leetify skill breakdown, Premier & FACEIT match log, and quick-copy crosshair & config presets for any PC.
               </p>
             </div>
-          </div>
+          </a>
 
-          <!-- Card 02: Console Guides -->
-          <div onclick="openConsoleGuides()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-violet-400/70 flex flex-col justify-between gap-6 group relative overflow-hidden">
-            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-500/80 via-fuchsia-500/50 to-transparent opacity-80"></div>
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="font-mono text-xs font-bold text-violet-500 dark:text-violet-400">02 // HARDWARE</span>
-                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-violet-400 transition-transform duration-300 group-hover:translate-x-1">OPEN &rarr;</span>
-              </div>
-              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors duration-300">
-                Console Boot & CFW Guides
-              </h2>
-              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
-                Step-by-step launch sequences, payload steps, required hardware & troubleshooting for all 10 modded and stock systems.
-              </p>
-            </div>
-          </div>
-
-          <!-- Card 03: Physical Vault -->
-          <div onclick="openLibrary()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-emerald-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
-            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500/70 via-violet-500/50 to-transparent opacity-80"></div>
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="font-mono text-xs font-bold text-emerald-500">03 // COLLECTION</span>
-                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-emerald-400 transition-transform duration-300 group-hover:translate-x-1">BROWSE &rarr;</span>
-              </div>
-              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-400 transition-colors duration-300">
-                Physical Game Vault
-              </h2>
-              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
-                Shelf catalog across PlayStation, Xbox & Nintendo with condition tracking and a roulette game picker.
-              </p>
-            </div>
-          </div>
-
-          <!-- Card 04: TV Series Vault -->
-          <div onclick="openSeries()" class="console-card p-6 sm:p-7 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-fuchsia-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+          <!-- Card 02: TV Series Vault -->
+          <a href="#series" onclick="return handleCardLinkClick(event, openSeries)" class="console-card no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-fuchsia-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-fuchsia-500/75 via-violet-500/50 to-transparent opacity-80"></div>
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="font-mono text-xs font-bold text-fuchsia-500 dark:text-fuchsia-400">04 // SERIES</span>
+                <span class="font-mono text-xs font-bold text-fuchsia-500 dark:text-fuchsia-400">02 // SERIES</span>
                 <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-fuchsia-400 transition-transform duration-300 group-hover:translate-x-1">WATCHED &rarr;</span>
               </div>
               <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-fuchsia-400 transition-colors duration-300">
@@ -432,7 +423,41 @@
                 My currently watching spotlight and watched TV catalog with auto-pulled 2:3 cover art &amp; ratings.
               </p>
             </div>
-          </div>
+          </a>
+
+          <!-- Card 03: Console Guides -->
+          <a href="#guides" onclick="return handleCardLinkClick(event, openConsoleGuides)" class="console-card no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-violet-400/70 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-500/80 via-fuchsia-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-violet-500 dark:text-violet-400">03 // HARDWARE</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-violet-400 transition-transform duration-300 group-hover:translate-x-1">OPEN &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-violet-400 transition-colors duration-300">
+                Console Boot & CFW Guides
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                Step-by-step launch sequences, payload steps, required hardware & troubleshooting for all 10 modded and stock systems.
+              </p>
+            </div>
+          </a>
+
+          <!-- Card 04: Physical Vault -->
+          <a href="#vault" onclick="return handleCardLinkClick(event, openLibrary)" class="console-card no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-emerald-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500/70 via-violet-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-emerald-500">04 // COLLECTION</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-emerald-400 transition-transform duration-300 group-hover:translate-x-1">BROWSE &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-400 transition-colors duration-300">
+                Physical Game Vault
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                Shelf catalog across PlayStation, Xbox & Nintendo with condition tracking and a roulette game picker.
+              </p>
+            </div>
+          </a>
         </div>
       </section>
     </div>
@@ -458,7 +483,7 @@
         
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <!-- Switch OLED -->
-          <div onclick="loadConsole('switch_oled')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/switch_oled" onclick="return handleCardLinkClick(event, () => loadConsole('switch_oled'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25">PICOFLY</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -470,10 +495,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Switch OLED</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hekate / Atmosphère • emuMMC</p>
             </div>
-          </div>
+          </a>
 
           <!-- Switch V1 -->
-          <div onclick="loadConsole('switch_v1')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/switch_v1" onclick="return handleCardLinkClick(event, () => loadConsole('switch_v1'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/25">UNPATCHED</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -485,10 +510,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Switch V1</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">RCM Loader / Pink Jig</p>
             </div>
-          </div>
+          </a>
 
           <!-- PS3 -->
-          <div onclick="loadConsole('ps3')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/ps3" onclick="return handleCardLinkClick(event, () => loadConsole('ps3'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/25">HEN / MMCM</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -500,10 +525,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation 3</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">mmCM Loader • Blue External HDD</p>
             </div>
-          </div>
+          </a>
 
           <!-- Xbox 360 (Original Fat Model) -->
-          <div onclick="loadConsole('xbox')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/xbox" onclick="return handleCardLinkClick(event, () => loadConsole('xbox'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-green-500/15 text-green-400 border border-green-500/25">AURORA</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -515,10 +540,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Xbox 360 (Fat)</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">USB Exploit • Rock Band Glitch</p>
             </div>
-          </div>
+          </a>
 
           <!-- Wii -->
-          <div onclick="loadConsole('wii')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/wii" onclick="return handleCardLinkClick(event, () => loadConsole('wii'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">HOMEBREW</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -530,10 +555,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo Wii</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">USB Loader GX • Front SD Mode</p>
             </div>
-          </div>
+          </a>
 
           <!-- 3DS / 2DS XL -->
-          <div onclick="loadConsole('3ds')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/3ds" onclick="return handleCardLinkClick(event, () => loadConsole('3ds'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/25">LUMA3DS</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -545,10 +570,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo 3DS / 2DS XL</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Luma3DS CFW • 3hs Wi-Fi Shop</p>
             </div>
-          </div>
+          </a>
 
           <!-- PSP -->
-          <div onclick="loadConsole('psp')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/psp" onclick="return handleCardLinkClick(event, () => loadConsole('psp'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/25">ARK-4 CFW</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -560,10 +585,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation Portable</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ARK-4 Permanent • Memory Stick™</p>
             </div>
-          </div>
+          </a>
 
           <!-- DSi -->
-          <div onclick="loadConsole('dsi')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/dsi" onclick="return handleCardLinkClick(event, () => loadConsole('dsi'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/25">TWILIGHT++</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">MANUAL &rarr;</span>
@@ -575,7 +600,7 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Nintendo DSi</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">TWiLight Menu++ • SD Auto-Boot</p>
             </div>
-          </div>
+          </a>
         </div>
       </div>
 
@@ -588,7 +613,7 @@
         
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <!-- PS4 -->
-          <div onclick="loadConsole('ps4')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/ps4" onclick="return handleCardLinkClick(event, () => loadConsole('ps4'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">STOCK OFW</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">INFO &rarr;</span>
@@ -600,10 +625,10 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">PlayStation 4</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Official Firmware • Disc / Digital</p>
             </div>
-          </div>
+          </a>
 
           <!-- Xbox Series X -->
-          <div onclick="loadConsole('xbox_series')" class="console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
+          <a href="#guides/xbox_series" onclick="return handleCardLinkClick(event, () => loadConsole('xbox_series'))" class="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 console-card border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 flex flex-col justify-between gap-4 hover:border-violet-400/70 group">
             <div class="flex items-center justify-between">
               <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/25">CURRENT-GEN</span>
               <span class="font-mono text-xs text-slate-400 group-hover:text-violet-400 transition-colors">INFO &rarr;</span>
@@ -615,7 +640,7 @@
               <h3 class="text-lg font-extrabold group-hover:text-violet-400 transition-colors">Xbox Series X</h3>
               <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Quick Resume • 4K120 / Disc</p>
             </div>
-          </div>
+          </a>
         </div>
       </div>
     </div>
@@ -1092,14 +1117,14 @@
           <button onclick="switchAdminTab('cs2')" id="admin-tab-btn-cs2" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
             3. CS2 Config
           </button>
-          <button onclick="switchAdminTab('library')" id="admin-tab-btn-library" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            4. Game Vault
+          <button onclick="switchAdminTab('series')" id="admin-tab-btn-series" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            4. TV Series
           </button>
           <button onclick="switchAdminTab('consoles')" id="admin-tab-btn-consoles" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
             5. Console Notes
           </button>
-          <button onclick="switchAdminTab('series')" id="admin-tab-btn-series" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            6. TV Series
+          <button onclick="switchAdminTab('library')" id="admin-tab-btn-library" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            6. Game Vault
           </button>
         </div>
 
@@ -1405,7 +1430,7 @@
 
     let cachedLeetifyMatches = [];
     let currentCS2MatchFilter = 'all';
-    const CS2_MATCHES_INITIAL_LIMIT = 15;
+    const CS2_MATCHES_INITIAL_LIMIT = 20;
     let cs2MatchesExpanded = false;
 
     let cachedFaceitMatches = [];
@@ -1777,7 +1802,7 @@
             : '';
           chips.push(`<span class="font-bold text-[#ff5500]">${m.rating.toLocaleString('en-US')} ELO${deltaPart}</span>`);
         }
-        if (location.hash === '#debug' && m.dbg) chips.push(`<span class="text-amber-400">[${escapeHtml(m.dbg)}]</span>`);
+        if ((cs2DebugMode || location.hash.toLowerCase() === '#debug') && m.dbg) chips.push(`<span class="text-amber-400">[${escapeHtml(m.dbg)}]</span>`);
         const kdHtml = chips.join('');
         const mapIconUrl = getCS2MapIconUrl(m.map);
         const mapIconHtml = mapIconUrl
@@ -2557,27 +2582,109 @@
       });
     }
 
-    function hideAllViews() {
+    const HUB_BASE_TITLE = 'SpEsHuL07 Hub';
+    const VALID_VAULT_BRANDS = ['all', 'playstation', 'xbox', 'nintendo'];
+    const VAULT_BRAND_TITLES = {
+      all: 'Physical Game Vault',
+      playstation: 'PlayStation Vault',
+      xbox: 'Xbox Vault',
+      nintendo: 'Nintendo Vault'
+    };
+    let activeConsoleId = null;
+    let activeRouteKey = null;
+    let cs2DebugMode = false;
+
+    function handleCardLinkClick(event, action) {
+      if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) {
+        return true;
+      }
+      if (event) event.preventDefault();
+      action();
+      return false;
+    }
+
+    function setPageTitle(section) {
+      document.title = section ? `${section} — ${HUB_BASE_TITLE}` : HUB_BASE_TITLE;
+    }
+
+    function syncRouteHash(targetHash, mode = 'push') {
+      if (mode === 'none') return;
+      const desired = targetHash || '';
+      const current = window.location.hash || '';
+      if (current === desired) return;
+      const nextUrl = desired || (window.location.pathname + window.location.search);
+      if (mode === 'replace') {
+        history.replaceState(null, '', nextUrl);
+      } else {
+        history.pushState(null, '', nextUrl);
+      }
+    }
+
+    function hideAllViews(scrollMode = 'smooth') {
       ['view-portal', 'view-consoles', 'view-detail', 'view-library', 'view-cs2', 'view-series'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (scrollMode === 'instant') {
+        window.scrollTo(0, 0);
+      } else if (scrollMode !== 'none') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
-    function openPortal() { hideAllViews(); document.getElementById('view-portal').classList.remove('hidden'); updateActiveNav('portal'); }
-    function openConsoleGuides() { hideAllViews(); document.getElementById('view-consoles').classList.remove('hidden'); updateActiveNav('consoles'); }
-    function openCS2Hub() { hideAllViews(); document.getElementById('view-cs2').classList.remove('hidden'); updateActiveNav('cs2'); }
-    function openSeries() {
-      hideAllViews();
+
+    function openPortal(opts = {}) {
+      activeConsoleId = null;
+      activeRouteKey = 'portal';
+      hideAllViews(opts.scrollMode || 'smooth');
+      document.getElementById('view-portal').classList.remove('hidden');
+      updateActiveNav('portal');
+      setPageTitle('');
+      syncRouteHash('', opts.historyMode || 'push');
+    }
+
+    function openConsoleGuides(opts = {}) {
+      activeConsoleId = null;
+      activeRouteKey = 'guides';
+      hideAllViews(opts.scrollMode || 'smooth');
+      document.getElementById('view-consoles').classList.remove('hidden');
+      updateActiveNav('consoles');
+      setPageTitle('Console Guides');
+      syncRouteHash('#guides', opts.historyMode || 'push');
+    }
+
+    function openCS2Hub(opts = {}) {
+      activeConsoleId = null;
+      activeRouteKey = 'cs2';
+      hideAllViews(opts.scrollMode || 'smooth');
+      document.getElementById('view-cs2').classList.remove('hidden');
+      updateActiveNav('cs2');
+      setPageTitle('CS2 Command');
+      syncRouteHash('#cs2', opts.historyMode || 'push');
+    }
+
+    function openSeries(opts = {}) {
+      activeConsoleId = null;
+      activeRouteKey = 'series';
+      hideAllViews(opts.scrollMode || 'smooth');
       document.getElementById('view-series').classList.remove('hidden');
       updateActiveNav('series');
+      setPageTitle('TV Series Vault');
+      syncRouteHash('#series', opts.historyMode || 'push');
       if (typeof window.renderSeriesView === 'function') window.renderSeriesView();
     }
 
-    function loadConsole(id) {
+    function loadConsole(id, opts = {}) {
       const data = consoleData[id];
-      hideAllViews();
+      if (!data) {
+        openConsoleGuides({ historyMode: 'replace', scrollMode: opts.scrollMode || 'instant' });
+        return;
+      }
+      activeConsoleId = id;
+      activeRouteKey = `guides/${id}`;
+      hideAllViews(opts.scrollMode || 'smooth');
       updateActiveNav('consoles');
+      setPageTitle(data.title);
+      syncRouteHash(`#guides/${id}`, opts.historyMode || 'push');
       document.getElementById('view-detail').classList.remove('hidden');
       document.getElementById('detail-title').innerText = data.title;
       document.getElementById('detail-subtitle').innerText = data.subtitle || '';
@@ -2646,11 +2753,20 @@
       }
     }
 
-    function openLibrary() {
-      hideAllViews();
+    function openLibrary(brand, opts = {}) {
+      const targetBrand = (typeof brand === 'string' && VALID_VAULT_BRANDS.includes(brand.toLowerCase()))
+        ? brand.toLowerCase()
+        : 'all';
+      const alreadyInVault = !document.getElementById('view-library').classList.contains('hidden');
+      const effectiveScroll = (alreadyInVault && opts.scrollMode === 'instant') ? 'none' : (opts.scrollMode || 'smooth');
+      activeConsoleId = null;
+      activeRouteKey = targetBrand === 'all' ? 'vault' : `vault/${targetBrand}`;
+      hideAllViews(effectiveScroll);
       updateActiveNav('library');
       document.getElementById('view-library').classList.remove('hidden');
-      setBrandFilter('all');
+      setPageTitle(VAULT_BRAND_TITLES[targetBrand] || 'Physical Game Vault');
+      syncRouteHash(targetBrand === 'all' ? '#vault' : `#vault/${targetBrand}`, opts.historyMode || 'push');
+      setBrandFilter(targetBrand, { updateHistory: false });
     }
 
     function getGameBrand(consoleId) {
@@ -2660,12 +2776,90 @@
       return 'other';
     }
 
-    function setBrandFilter(brand) {
-      currentBrandFilter = brand;
+    function setBrandFilter(brand, opts = {}) {
+      const targetBrand = (typeof brand === 'string' && VALID_VAULT_BRANDS.includes(brand.toLowerCase()))
+        ? brand.toLowerCase()
+        : 'all';
+      currentBrandFilter = targetBrand;
       document.querySelectorAll('.filter-tab').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById('btn-brand-' + brand);
+      const activeBtn = document.getElementById('btn-brand-' + targetBrand);
       if (activeBtn) activeBtn.classList.add('active');
       filterGames();
+      if (opts.updateHistory !== false && !document.getElementById('view-library').classList.contains('hidden')) {
+        activeRouteKey = targetBrand === 'all' ? 'vault' : `vault/${targetBrand}`;
+        setPageTitle(VAULT_BRAND_TITLES[targetBrand] || 'Physical Game Vault');
+        syncRouteHash(targetBrand === 'all' ? '#vault' : `#vault/${targetBrand}`, opts.historyMode || 'push');
+      }
+    }
+
+    function applyRouteFromHash({ initial = false, fromHistory = false } = {}) {
+      try {
+        if (new URLSearchParams(window.location.search).get('debug') === '1') {
+          cs2DebugMode = true;
+        }
+      } catch (e) {}
+
+      const rawHash = (window.location.hash || '').trim();
+      const route = rawHash.replace(/^#/, '').replace(/\/+$/, '').toLowerCase();
+      const scrollMode = (initial || fromHistory) ? 'instant' : 'smooth';
+
+      if (route === '' || route === 'portal') {
+        if (fromHistory && activeRouteKey === 'portal') return;
+        openPortal({ historyMode: route === 'portal' ? 'replace' : 'none', scrollMode });
+        return;
+      }
+      if (route === 'debug') {
+        cs2DebugMode = true;
+        openCS2Hub({ historyMode: 'replace', scrollMode });
+        return;
+      }
+      if (route === 'cs2') {
+        if (fromHistory && activeRouteKey === 'cs2' && rawHash === '#cs2') return;
+        openCS2Hub({ historyMode: rawHash !== '#cs2' ? 'replace' : 'none', scrollMode });
+        return;
+      }
+      if (route === 'series') {
+        if (fromHistory && activeRouteKey === 'series' && rawHash === '#series') return;
+        openSeries({ historyMode: rawHash !== '#series' ? 'replace' : 'none', scrollMode });
+        return;
+      }
+      if (route === 'guides') {
+        if (fromHistory && activeRouteKey === 'guides' && rawHash === '#guides') return;
+        openConsoleGuides({ historyMode: rawHash !== '#guides' ? 'replace' : 'none', scrollMode });
+        return;
+      }
+      if (route.startsWith('guides/')) {
+        const cid = route.slice('guides/'.length);
+        if (consoleData[cid]) {
+          const target = `#guides/${cid}`;
+          if (fromHistory && activeRouteKey === `guides/${cid}` && rawHash === target) return;
+          loadConsole(cid, { historyMode: rawHash !== target ? 'replace' : 'none', scrollMode });
+        } else {
+          openConsoleGuides({ historyMode: 'replace', scrollMode });
+        }
+        return;
+      }
+      if (route === 'vault') {
+        if (fromHistory && activeRouteKey === 'vault' && rawHash === '#vault') return;
+        openLibrary('all', { historyMode: rawHash !== '#vault' ? 'replace' : 'none', scrollMode });
+        return;
+      }
+      if (route.startsWith('vault/')) {
+        const brand = route.slice('vault/'.length);
+        if (brand === 'all') {
+          openLibrary('all', { historyMode: 'replace', scrollMode });
+        } else if (VALID_VAULT_BRANDS.includes(brand)) {
+          const target = `#vault/${brand}`;
+          if (fromHistory && activeRouteKey === `vault/${brand}` && rawHash === target) return;
+          openLibrary(brand, { historyMode: rawHash !== target ? 'replace' : 'none', scrollMode });
+        } else {
+          openLibrary('all', { historyMode: 'replace', scrollMode });
+        }
+        return;
+      }
+
+      // Unknown hash -> safely fall back to Portal
+      openPortal({ historyMode: 'replace', scrollMode });
     }
 
     function filterGames() {
@@ -2929,13 +3123,16 @@
       if (typeof window.renderSeriesView === 'function') window.renderSeriesView();
       if (typeof window.syncDiscordPresenceId === 'function') window.syncDiscordPresenceId(p.discord);
 
-      // 4. Sync consoleOverrides
+      // 4. Sync consoleOverrides (and re-render active detail view if open)
       Object.entries(currentHubData.consoleOverrides || {}).forEach(([cid, ov]) => {
         if (consoleData[cid] && ov) {
           if (ov.subtitle !== undefined) consoleData[cid].subtitle = ov.subtitle;
           if (Array.isArray(ov.materials)) consoleData[cid].materials = ov.materials;
         }
       });
+      if (activeConsoleId && consoleData[activeConsoleId] && !document.getElementById('view-detail').classList.contains('hidden')) {
+        loadConsole(activeConsoleId, { historyMode: 'none', scrollMode: 'none' });
+      }
     }
 
     async function loadSharedHubData() {
@@ -3469,8 +3666,39 @@
       setAdminStatus('RESET TO BUILT-IN DEFAULTS');
     }
 
+    function bindModalDismiss(modalId, closeFn) {
+      const modal = document.getElementById(modalId);
+      if (!modal) return;
+      let startedOnBackdrop = false;
+      modal.addEventListener('mousedown', (e) => {
+        startedOnBackdrop = (e.target === modal);
+      });
+      modal.addEventListener('click', (e) => {
+        if (startedOnBackdrop && e.target === modal) closeFn();
+        startedOnBackdrop = false;
+      });
+    }
+
+    window.addEventListener('popstate', () => applyRouteFromHash({ fromHistory: true }));
+    window.addEventListener('hashchange', () => applyRouteFromHash({ fromHistory: true }));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const adminModal = document.getElementById('admin-modal');
+      if (adminModal && !adminModal.classList.contains('hidden') && !adminModal.classList.contains('opacity-0')) {
+        closeAdminModal();
+        return;
+      }
+      const randModal = document.getElementById('randomizer-modal');
+      if (randModal && !randModal.classList.contains('hidden') && !randModal.classList.contains('opacity-0')) {
+        closeRandomizerModal();
+      }
+    });
+
     window.onload = async () => {
-      openPortal();
+      bindModalDismiss('admin-modal', closeAdminModal);
+      bindModalDismiss('randomizer-modal', closeRandomizerModal);
+      applyRouteFromHash({ initial: true });
       updateAdminIndicator();
       renderCS2ConfigVault();
       loadServerGitHubStatus();

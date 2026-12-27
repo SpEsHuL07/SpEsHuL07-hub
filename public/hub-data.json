@@ -107,6 +107,75 @@
       "summary": "He's smart, he's good looking, and he's got a great sense of humor. He's Dexter Morgan, everyone's favorite serial killer. As a Miami forensics expert, he spends his days solving crimes, and nights committing them. Bu…"
     },
     {
+      "tvmazeId": 172,
+      "imdbId": "tt1632701",
+      "title": "Suits",
+      "query": "Suits",
+      "preferredYear": 2011,
+      "preferredCountry": "US",
+      "status": "watched",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/393/983536.jpg",
+      "posterHiRes": "https://static.tvmaze.com/uploads/images/original_untouched/393/983536.jpg",
+      "year": 2011,
+      "premiered": "2011-06-23",
+      "ended": "2019-09-25",
+      "rating": 8.1,
+      "genres": [
+        "Drama",
+        "Legal"
+      ],
+      "showStatus": "Ended",
+      "network": "USA Network",
+      "tvmazeUrl": "https://www.tvmaze.com/shows/172/suits",
+      "summary": "Suits delves into the fast-paced, high-stakes world of a top Manhattan corporate law firm where hotshot associate Harvey Specter makes a risky move by hiring Mike Ross a brilliant but unmotivated college dropout, as h…"
+    },
+    {
+      "tvmazeId": 84,
+      "imdbId": "tt0182576",
+      "title": "Family Guy",
+      "query": "Family Guy",
+      "preferredYear": 1999,
+      "preferredCountry": "US",
+      "status": "watched",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/609/1523259.jpg",
+      "posterHiRes": "https://static.tvmaze.com/uploads/images/original_untouched/609/1523259.jpg",
+      "year": 1999,
+      "premiered": "1999-01-31",
+      "ended": null,
+      "rating": 7.5,
+      "genres": [
+        "Comedy",
+        "Family"
+      ],
+      "showStatus": "Running",
+      "network": "FOX",
+      "tvmazeUrl": "https://www.tvmaze.com/shows/84/family-guy",
+      "summary": "Family Guy follows Peter Griffin the endearingly ignorant dad, and his hilariously offbeat family of middle-class New Englanders in Quahog, RI. Lois is Peter's wife, a stay-at-home mom with no patience for her family'…"
+    },
+    {
+      "tvmazeId": 130,
+      "imdbId": "tt0369179",
+      "title": "Two and a Half Men",
+      "query": "two and half a man",
+      "preferredYear": 2003,
+      "preferredCountry": "US",
+      "status": "watched",
+      "poster": "https://static.tvmaze.com/uploads/images/medium_portrait/118/296850.jpg",
+      "posterHiRes": "https://static.tvmaze.com/uploads/images/original_untouched/118/296850.jpg",
+      "year": 2003,
+      "premiered": "2003-09-22",
+      "ended": "2015-02-19",
+      "rating": 6.7,
+      "genres": [
+        "Comedy",
+        "Family"
+      ],
+      "showStatus": "Ended",
+      "network": "CBS",
+      "tvmazeUrl": "https://www.tvmaze.com/shows/130/two-and-a-half-men",
+      "summary": "Charlie is a well-to-do bachelor with a house at the beach, a Jaguar in the front, and an easy way with women. His casual Malibu lifestyle is interrupted when his tightly wound brother Alan, who's facing a divorce, an…"
+    },
+    {
       "tvmazeId": 30770,
       "imdbId": "tt7366338",
       "title": "Chernobyl",

@@ -11,315 +11,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Admin Control Center & GitHub Global Sync Modal -->
-  <div id="admin-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md opacity-0 transition-opacity duration-300">
-    <div class="bg-white dark:bg-[#150e2b] w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden border border-purple-300 dark:border-violet-500/35 flex flex-col max-h-[92vh]">
-      
-      <!-- Modal Top Bar -->
-      <div class="px-5 py-4 border-b border-purple-200/80 dark:border-violet-500/20 flex justify-between items-center bg-purple-50/80 dark:bg-[#100a22]">
-        <div class="flex items-center gap-2.5">
-          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-violet-600 text-white uppercase">ADMIN</span>
-          <h3 class="font-mono text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">SpEsHuL07 Hub Control Center</h3>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="admin-lock-btn" onclick="lockAdmin()" class="hidden font-mono text-[11px] font-bold px-2.5 py-1 rounded border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20">
-            LOCK
-          </button>
-          <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-2xl leading-none px-1">&times;</button>
-        </div>
-      </div>
-
-      <!-- Step A: PIN Unlock Screen -->
-      <div id="admin-login-view" class="p-6 sm:p-10 max-w-md mx-auto w-full text-center space-y-5 my-auto">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-2xl">🔐</div>
-        <div class="space-y-1.5">
-          <h4 class="text-xl font-black text-slate-900 dark:text-white">Unlock Admin Mode</h4>
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Enter your Admin PIN to edit profile info, CS2 config, physical game shelf, or push updates directly to GitHub for all visitors.
-          </p>
-        </div>
-        <form onsubmit="unlockAdmin(event)" class="space-y-3">
-          <input type="password" id="admin-pin-input" placeholder="Enter PIN "
-                 class="w-full px-4 py-2.5 rounded-xl bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/30 font-mono text-sm text-center tracking-widest focus:border-violet-500 focus:outline-none">
-          <div id="admin-login-error" class="hidden font-mono text-xs text-rose-500 font-bold">INCORRECT PIN</div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-mono text-xs font-bold uppercase tracking-widest shadow-lg shadow-violet-600/25 hover:opacity-95 transition-opacity">
-            Unlock Panel
-          </button>
-        </form>
-        <p class="font-mono text-[11px] text-slate-400">
-          Global writes are protected by your personal GitHub Access Token.
-        </p>
-      </div>
-
-      <!-- Step B: Unlocked Admin Dashboard -->
-      <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col overflow-hidden">
-        
-        <!-- Tabs Navigation -->
-        <div class="px-5 pt-3 border-b border-purple-200/80 dark:border-violet-500/20 flex flex-wrap gap-2 bg-white/50 dark:bg-[#120b26] font-mono text-xs font-bold">
-          <button onclick="switchAdminTab('github')" id="admin-tab-btn-github" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-violet-500 text-violet-600 dark:text-violet-300 bg-violet-500/10">
-            1. GitHub Sync
-          </button>
-          <button onclick="switchAdminTab('profile')" id="admin-tab-btn-profile" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            2. Profile & Setup
-          </button>
-          <button onclick="switchAdminTab('cs2')" id="admin-tab-btn-cs2" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            3. CS2 Config
-          </button>
-          <button onclick="switchAdminTab('library')" id="admin-tab-btn-library" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            4. Game Vault
-          </button>
-          <button onclick="switchAdminTab('consoles')" id="admin-tab-btn-consoles" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            5. Console Notes
-          </button>
-        </div>
-
-        <!-- Scrollable Tab Body -->
-        <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
-
-          <!-- TAB 1: GITHUB GLOBAL SYNC -->
-          <div id="admin-tab-github" class="admin-tab-panel space-y-5">
-            <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-1.5">
-              <div class="font-mono text-xs font-bold text-violet-600 dark:text-violet-300 uppercase">How Global GitHub Saving Works</div>
-              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">public/hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. When <code>GITHUB_TOKEN</code> and <code>ADMIN_PIN</code> are set in Cloudflare Worker Secrets, pushes run server-side through Cloudflare Workers so the token never leaves the server; any token typed manually stays only in this browser.
-              </p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB USERNAME / OWNER</label>
-                <input type="text" id="gh-owner" placeholder="e.g. SpEsHuL07"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REPOSITORY NAME</label>
-                <input type="text" id="gh-repo" placeholder="e.g. speshul07-hub"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BRANCH</label>
-                <input type="text" id="gh-branch" value="main" placeholder="main"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">JSON FILE PATH IN REPO</label>
-                <input type="text" id="gh-path" value="public/hub-data.json" placeholder="public/hub-data.json"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB FINE-GRAINED TOKEN (CONTENTS: READ &amp; WRITE)</label>
-                <input type="password" id="gh-token" oninput="updateGitHubTokenBadge()" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx"
-                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
-                <div id="gh-token-status" class="hidden mt-1.5 text-[11px] font-bold"></div>
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN</label>
-                <div class="w-full px-3.5 py-2 rounded-lg bg-purple-50/50 dark:bg-[#0e091d]/60 border border-purple-200/70 dark:border-violet-500/20 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  Managed via Cloudflare <span class="text-violet-500 font-bold">ADMIN_PIN</span> secret
-                </div>
-              </div>
-              <div class="flex items-end gap-2">
-                <button type="button" onclick="saveGitHubConfigOnly()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
-                  Save Repo Settings
-                </button>
-                <button type="button" onclick="testGitHubConnection()" class="px-3.5 py-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-500 font-bold hover:bg-emerald-500/20">
-                  Test Repo
-                </button>
-              </div>
-            </div>
-
-            <div class="pt-3 border-t border-purple-200/70 dark:border-violet-500/15 flex flex-wrap items-center gap-3 font-mono text-xs">
-              <button type="button" onclick="downloadHubDataJson()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
-                ⬇ Download hub-data.json
-              </button>
-              <button type="button" onclick="pullFromGitHubNow()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
-                ↻ Pull Latest from GitHub
-              </button>
-              <button type="button" onclick="resetAllToDefaults()" class="px-3.5 py-2 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-bold ml-auto">
-                Reset Defaults
-              </button>
-            </div>
-          </div>
-
-          <!-- TAB 2: PROFILE & DAILY SETUP -->
-          <div id="admin-tab-profile" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LOCATION BADGE</label>
-                <input type="text" id="adm-location" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LANGUAGES</label>
-                <input type="text" id="adm-langs" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BIO</label>
-                <textarea id="adm-bio" rows="3" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 font-sans text-sm"></textarea>
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MAIN RIG</label>
-                <input type="text" id="adm-rig" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LAPTOP</label>
-                <input type="text" id="adm-laptop" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">WORKBENCH</label>
-                <input type="text" id="adm-workbench" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CURRENT RIDE</label>
-                <input type="text" id="adm-ride" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CS2 KIT STATUS</label>
-                <input type="text" id="adm-kit" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM URL</label>
-                <input type="text" id="adm-steam" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SNAPCHAT URL</label>
-                <input type="text" id="adm-snapchat" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">INSTAGRAM URL</label>
-                <input type="text" id="adm-instagram" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD PROFILE URL</label>
-                <input type="text" id="adm-discord" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD SERVER INVITE URL</label>
-                <input type="text" id="adm-server" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 3: CS2 CONFIG & FALLBACK -->
-          <div id="admin-tab-cs2" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CROSSHAIR SHARE CODE</label>
-                <input type="text" id="adm-cs2-crosshair" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MOUSE DPI</label>
-                <input type="text" id="adm-cs2-dpi" placeholder="800" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">IN-GAME SENSITIVITY</label>
-                <input type="text" id="adm-cs2-sens" placeholder="1.15" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ZOOM SENSITIVITY</label>
-                <input type="text" id="adm-cs2-zoom" placeholder="1.00" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">RESOLUTION</label>
-                <input type="text" id="adm-cs2-res" placeholder="1440x1080 (4:3 Stretched)" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM LAUNCH OPTIONS</label>
-                <input type="text" id="adm-cs2-launch" placeholder="-novid -high -freq 165" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">VIEWMODEL &amp; CONSOLE BINDS</label>
-                <textarea id="adm-cs2-viewmodel" rows="3" placeholder="viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25"></textarea>
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MANUAL PREMIER RATING FALLBACK (OPTIONAL)</label>
-                <input type="text" id="adm-cs2-premier-fallback" placeholder="Leave blank to use live Leetify/API telemetry" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-            </div>
-          </div>
-
-          <!-- TAB 4: PHYSICAL GAME VAULT MANAGER -->
-          <div id="admin-tab-library" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-purple-200 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#0e091d]">
-              <input type="text" id="adm-new-game-title" placeholder="Game Title (e.g. Red Dead Redemption 2)" class="sm:col-span-6 px-3 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
-              <select id="adm-new-game-console" class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
-                <option value="ps4">PS4</option>
-                <option value="ps3">PS3</option>
-                <option value="psp">PSP</option>
-                <option value="xbox">Xbox 360</option>
-                <option value="xbox_one">Xbox One</option>
-                <option value="xbox_series">Xbox Series X</option>
-                <option value="switch">Switch</option>
-                <option value="wii">Wii</option>
-                <option value="3ds">3DS</option>
-                <option value="dsi">DSi</option>
-              </select>
-              <select id="adm-new-game-condition" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
-                <option value="CIB">CIB</option>
-                <option value="Loose">Loose</option>
-                <option value="Boxed">Boxed</option>
-              </select>
-              <button type="button" onclick="adminAddGame()" class="sm:col-span-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
-                +
-              </button>
-            </div>
-
-            <div id="adm-games-list" class="divide-y divide-purple-200/70 dark:divide-violet-500/15 border border-purple-200 dark:border-violet-500/25 rounded-xl overflow-hidden max-h-72 overflow-y-auto"></div>
-          </div>
-
-          <!-- TAB 5: CONSOLE NOTES / SUBTITLES -->
-          <div id="admin-tab-consoles" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
-            <p class="text-slate-500 dark:text-slate-400">Quick-edit firmware subtitles &amp; hardware notes for any console guide:</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SELECT SYSTEM</label>
-                <select id="adm-console-select" onchange="loadConsoleIntoAdminEditor()" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-                  <option value="switch_oled">Switch OLED</option>
-                  <option value="switch_v1">Switch V1</option>
-                  <option value="ps3">PlayStation 3</option>
-                  <option value="xbox">Xbox 360 (Fat)</option>
-                  <option value="wii">Nintendo Wii</option>
-                  <option value="3ds">Nintendo 3DS / 2DS XL</option>
-                  <option value="psp">PlayStation Portable</option>
-                  <option value="dsi">Nintendo DSi</option>
-                  <option value="ps4">PlayStation 4</option>
-                  <option value="xbox_series">Xbox Series X</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">FIRMWARE / SUBTITLE</label>
-                <input type="text" id="adm-console-subtitle" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REQUIRED HARDWARE (COMMA-SEPARATED)</label>
-                <input type="text" id="adm-console-materials" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
-              </div>
-            </div>
-            <button type="button" onclick="applyConsoleAdminEdit()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
-              Apply Console Edit to Draft
-            </button>
-          </div>
-
-        </div>
-
-        <!-- Sticky Footer Action Bar -->
-        <div class="px-5 py-4 border-t border-purple-200/80 dark:border-violet-500/20 bg-purple-50/90 dark:bg-[#100a22] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div id="admin-save-status" class="font-mono text-xs text-slate-500 dark:text-violet-300/80 truncate">
-            READY • EDIT ANY TAB &amp; PUSH TO GITHUB
-          </div>
-          <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs shrink-0">
-            <button type="button" onclick="saveAdminDraftLocally()" class="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-violet-500/30 bg-white dark:bg-[#191132] hover:border-violet-400 font-bold">
-              Preview Locally
-            </button>
-            <button type="button" id="btn-push-github" onclick="saveAndPushToGitHub()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-bold uppercase tracking-wider shadow-lg shadow-violet-600/30 hover:opacity-95 transition-opacity">
-              🚀 Save &amp; Push to GitHub
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -525,7 +216,7 @@
     <div id="view-portal" class="fade-in space-y-12">
 
       <!-- Top Personal Split Hero -->
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-purple-200/80 dark:border-violet-500/20 items-center">
+      <section class="relative z-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 pb-10 border-b border-purple-200/80 dark:border-violet-500/20 items-center">
         
         <!-- Left: Identity, Bio & Boxy Social Links -->
         <div class="lg:col-span-7 space-y-5">
@@ -591,13 +282,21 @@
               SERVER
             </a>
           </div>
+
+          <!-- Live Discord Activity (Lanyard WebSocket + Hover/Tap Profile Card) -->
+          <div id="discord-activity-root" class="relative z-30 w-full max-w-md pt-1">
+            <div class="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-white/75 dark:bg-[#191132]/80 backdrop-blur-md shadow-sm font-mono text-xs text-slate-500 dark:text-violet-300/75">
+              <span class="h-2.5 w-2.5 rounded-full bg-slate-400 animate-pulse shrink-0"></span>
+              <span>CONNECTING TO DISCORD PRESENCE...</span>
+            </div>
+          </div>
         </div>
 
-        <!-- Right: Daily Setup & Loadout -->
+        <!-- Right: Setup & Status -->
         <div class="lg:col-span-5 rounded-2xl border border-purple-200/80 dark:border-violet-500/20 bg-white/75 dark:bg-[#191132]/75 backdrop-blur-md p-5 sm:p-6 shadow-sm shadow-purple-950/10 space-y-3">
           <div class="flex items-center justify-between pb-1">
             <span class="font-mono text-[11px] uppercase tracking-widest text-violet-600 dark:text-violet-400 font-bold">
-              // Daily Setup & Loadout
+              // Setup & Status
             </span>
             <span class="h-2 w-2 rounded-full bg-violet-500/60"></span>
           </div>
@@ -643,6 +342,14 @@
               <span class="font-mono text-xs text-slate-500 dark:text-violet-300/65 shrink-0">CS2 KIT</span>
               <span id="setup-kit" class="font-medium text-right text-slate-500 dark:text-violet-300/60">Nothing rn :(</span>
             </div>
+
+            <!-- Currently Watching (1 pinned show, 2:3 poster) -->
+            <div id="portal-watching-slot" class="pt-3.5 pb-0.5">
+              <div class="flex items-center justify-between font-mono text-xs text-slate-500 dark:text-violet-300/65">
+                <span>NOW WATCHING</span>
+                <span class="text-slate-400">Loading...</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -654,11 +361,11 @@
             // Directory
           </div>
           <div class="font-mono text-[11px] text-slate-400 dark:text-violet-300/50">
-            03 MODULES ONLINE
+            04 MODULES ONLINE
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           <!-- Card 01: CS2 Command & Leetify Telemetry -->
           <div onclick="openCS2Hub()" class="console-card p-6 sm:p-8 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-amber-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500/70 via-violet-500/50 to-transparent opacity-80"></div>
@@ -706,6 +413,23 @@
               </h2>
               <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
                 Shelf catalog across PlayStation, Xbox & Nintendo with condition tracking and a roulette game picker.
+              </p>
+            </div>
+          </div>
+
+          <!-- Card 04: TV Series Vault -->
+          <div onclick="openSeries()" class="console-card p-6 sm:p-7 border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/80 backdrop-blur-md hover:border-fuchsia-400/60 flex flex-col justify-between gap-6 group relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-fuchsia-500/75 via-violet-500/50 to-transparent opacity-80"></div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-fuchsia-500 dark:text-fuchsia-400">04 // SERIES</span>
+                <span class="font-mono text-xs font-bold text-slate-400 dark:text-violet-300/60 group-hover:text-fuchsia-400 transition-transform duration-300 group-hover:translate-x-1">WATCHED &rarr;</span>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-fuchsia-400 transition-colors duration-300">
+                TV Series Vault
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-300/80 leading-relaxed">
+                My currently watching spotlight and watched TV catalog with auto-pulled 2:3 cover art &amp; ratings.
               </p>
             </div>
           </div>
@@ -1212,6 +936,59 @@
       </div>
     </div>
 
+
+    <!-- VIEW 5: TV SERIES VAULT -->
+    <div id="view-series" class="hidden fade-in space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-200/80 dark:border-violet-500/20 pb-5">
+        <div>
+          <button onclick="openPortal()" class="font-mono text-xs text-violet-600 dark:text-violet-400 font-bold hover:underline mb-2 inline-block">
+            &larr; BACK TO HUB
+          </button>
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight">TV Series Vault</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <div id="series-count-badge" class="font-mono text-xs text-fuchsia-600 dark:text-fuchsia-300 font-bold px-3 py-1 rounded-md bg-fuchsia-500/10 border border-fuchsia-500/25">0 SHOWS</div>
+          <button type="button" onclick="openAdminModal(); switchAdminTab('series');" title="Manage TV Series in Admin"
+                  class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-md border border-purple-200 dark:border-violet-500/25 bg-white/75 dark:bg-[#191132]/85 text-slate-600 dark:text-violet-300 hover:border-fuchsia-400 transition-colors">
+            + MANAGE
+          </button>
+        </div>
+      </div>
+
+      <!-- Featured Currently Watching Banner -->
+      <div id="series-watching-hero"></div>
+
+      <!-- Watched Header, Search & Sort -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-purple-200/80 dark:border-violet-500/20 pb-3">
+          <div class="flex items-center gap-2.5">
+            <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-fuchsia-500 dark:text-fuchsia-400">// Watched</h3>
+            <span id="series-watched-count" class="font-mono text-[11px] text-slate-400">0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="series-search" oninput="renderSeriesView()" placeholder="Search title or genre..."
+                   class="w-full sm:w-56 px-3.5 py-1.5 rounded-lg bg-white/80 dark:bg-[#191132]/85 border border-purple-200 dark:border-violet-500/25 text-sm focus:border-fuchsia-500 focus:outline-none placeholder-slate-400">
+            <select id="series-sort" onchange="renderSeriesView()"
+                    class="px-3 py-1.5 rounded-lg bg-white/80 dark:bg-[#191132]/85 border border-purple-200 dark:border-violet-500/25 font-mono text-xs focus:border-fuchsia-500 focus:outline-none">
+              <option value="default">Default Order</option>
+              <option value="title">Title (A–Z)</option>
+              <option value="rating">Highest Rated</option>
+              <option value="year">Newest First</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="series-watched-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5"></div>
+        <div id="series-no-results" class="hidden text-center py-12 font-mono text-sm text-slate-400">NO MATCHING TV SERIES FOUND.</div>
+      </div>
+
+      <!-- TVmaze CC BY-SA 4.0 Attribution -->
+      <div class="pt-4 border-t border-purple-200/60 dark:border-violet-500/15 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+        <span>Show metadata &amp; cover artwork powered by <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer" class="underline hover:text-fuchsia-400">TVmaze</a> (CC BY-SA 4.0).</span>
+        <span>2:3 original poster aspect</span>
+      </div>
+    </div>
+
   </main>
 
   <!-- Randomizer Modal -->
@@ -1257,6 +1034,351 @@
             <button onclick="closeRandomizerModal()" class="px-5 py-2 bg-violet-600 hover:bg-violet-500 text-white rounded-lg font-mono text-xs font-bold uppercase transition-colors duration-300">Done</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Control Center & GitHub Global Sync Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md opacity-0 transition-opacity duration-300">
+    <div class="bg-white dark:bg-[#150e2b] w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden border border-purple-300 dark:border-violet-500/35 flex flex-col max-h-[92vh]">
+      
+      <!-- Modal Top Bar -->
+      <div class="px-5 py-4 border-b border-purple-200/80 dark:border-violet-500/20 flex justify-between items-center bg-purple-50/80 dark:bg-[#100a22]">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-violet-600 text-white uppercase">ADMIN</span>
+          <h3 class="font-mono text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">SpEsHuL07 Hub Control Center</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="admin-lock-btn" onclick="lockAdmin()" class="hidden font-mono text-[11px] font-bold px-2.5 py-1 rounded border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20">
+            LOCK
+          </button>
+          <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-900 dark:hover:text-white text-2xl leading-none px-1">&times;</button>
+        </div>
+      </div>
+
+      <!-- Step A: PIN Unlock Screen -->
+      <div id="admin-login-view" class="p-6 sm:p-10 max-w-md mx-auto w-full text-center space-y-5 my-auto">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-2xl">🔐</div>
+        <div class="space-y-1.5">
+          <h4 class="text-xl font-black text-slate-900 dark:text-white">Unlock Admin Mode</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Enter your Admin PIN to edit profile info, CS2 config, physical game shelf, or push updates directly to GitHub for all visitors.
+          </p>
+        </div>
+        <form onsubmit="unlockAdmin(event)" class="space-y-3">
+          <input type="password" id="admin-pin-input" placeholder="Enter PIN "
+                 class="w-full px-4 py-2.5 rounded-xl bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/30 font-mono text-sm text-center tracking-widest focus:border-violet-500 focus:outline-none">
+          <div id="admin-login-error" class="hidden font-mono text-xs text-rose-500 font-bold">INCORRECT PIN</div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-mono text-xs font-bold uppercase tracking-widest shadow-lg shadow-violet-600/25 hover:opacity-95 transition-opacity">
+            Unlock Panel
+          </button>
+        </form>
+        <p class="font-mono text-[11px] text-slate-400">
+          Global writes are protected by your personal GitHub Access Token.
+        </p>
+      </div>
+
+      <!-- Step B: Unlocked Admin Dashboard -->
+      <div id="admin-dashboard-view" class="hidden flex-1 flex flex-col overflow-hidden">
+        
+        <!-- Tabs Navigation -->
+        <div class="px-5 pt-3 border-b border-purple-200/80 dark:border-violet-500/20 flex flex-wrap gap-2 bg-white/50 dark:bg-[#120b26] font-mono text-xs font-bold">
+          <button onclick="switchAdminTab('github')" id="admin-tab-btn-github" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-violet-500 text-violet-600 dark:text-violet-300 bg-violet-500/10">
+            1. GitHub Sync
+          </button>
+          <button onclick="switchAdminTab('profile')" id="admin-tab-btn-profile" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            2. Profile & Setup
+          </button>
+          <button onclick="switchAdminTab('cs2')" id="admin-tab-btn-cs2" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            3. CS2 Config
+          </button>
+          <button onclick="switchAdminTab('library')" id="admin-tab-btn-library" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            4. Game Vault
+          </button>
+          <button onclick="switchAdminTab('consoles')" id="admin-tab-btn-consoles" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            5. Console Notes
+          </button>
+          <button onclick="switchAdminTab('series')" id="admin-tab-btn-series" class="admin-tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            6. TV Series
+          </button>
+        </div>
+
+        <!-- Scrollable Tab Body -->
+        <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+
+          <!-- TAB 1: GITHUB GLOBAL SYNC -->
+          <div id="admin-tab-github" class="admin-tab-panel space-y-5">
+            <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 space-y-1.5">
+              <div class="font-mono text-xs font-bold text-violet-600 dark:text-violet-300 uppercase">How Global GitHub Saving Works</div>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                When you click <strong>Save &amp; Push to GitHub</strong>, this browser commits <code class="px-1 py-0.5 rounded bg-black/20 font-mono">public/hub-data.json</code> directly to your repository via the GitHub API. Every visitor automatically loads that file—so your edits go live for everyone, not just your local browser. When <code>GITHUB_TOKEN</code> and <code>ADMIN_PIN</code> are set in Cloudflare Worker Secrets, pushes run server-side through Cloudflare Workers so the token never leaves the server; any token typed manually stays only in this browser.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB USERNAME / OWNER</label>
+                <input type="text" id="gh-owner" placeholder="e.g. SpEsHuL07"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REPOSITORY NAME</label>
+                <input type="text" id="gh-repo" placeholder="e.g. speshul07-hub"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BRANCH</label>
+                <input type="text" id="gh-branch" value="main" placeholder="main"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">JSON FILE PATH IN REPO</label>
+                <input type="text" id="gh-path" value="public/hub-data.json" placeholder="public/hub-data.json"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">GITHUB FINE-GRAINED TOKEN (CONTENTS: READ &amp; WRITE)</label>
+                <input type="password" id="gh-token" oninput="updateGitHubTokenBadge()" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx"
+                       class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 focus:border-violet-500 focus:outline-none">
+                <div id="gh-token-status" class="hidden mt-1.5 text-[11px] font-bold"></div>
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ADMIN PANEL PIN</label>
+                <div class="w-full px-3.5 py-2 rounded-lg bg-purple-50/50 dark:bg-[#0e091d]/60 border border-purple-200/70 dark:border-violet-500/20 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  Managed via Cloudflare <span class="text-violet-500 font-bold">ADMIN_PIN</span> secret
+                </div>
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="button" onclick="saveGitHubConfigOnly()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
+                  Save Repo Settings
+                </button>
+                <button type="button" onclick="testGitHubConnection()" class="px-3.5 py-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-500 font-bold hover:bg-emerald-500/20">
+                  Test Repo
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-purple-200/70 dark:border-violet-500/15 flex flex-wrap items-center gap-3 font-mono text-xs">
+              <button type="button" onclick="downloadHubDataJson()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
+                ⬇ Download hub-data.json
+              </button>
+              <button type="button" onclick="pullFromGitHubNow()" class="px-3.5 py-2 rounded-lg border border-purple-300 dark:border-violet-500/25 hover:bg-purple-100/60 dark:hover:bg-violet-500/15 font-bold">
+                ↻ Pull Latest from GitHub
+              </button>
+              <button type="button" onclick="resetAllToDefaults()" class="px-3.5 py-2 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 font-bold ml-auto">
+                Reset Defaults
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 2: PROFILE & DAILY SETUP -->
+          <div id="admin-tab-profile" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LOCATION BADGE</label>
+                <input type="text" id="adm-location" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LANGUAGES</label>
+                <input type="text" id="adm-langs" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">BIO</label>
+                <textarea id="adm-bio" rows="3" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25 font-sans text-sm"></textarea>
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MAIN RIG</label>
+                <input type="text" id="adm-rig" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">LAPTOP</label>
+                <input type="text" id="adm-laptop" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">WORKBENCH</label>
+                <input type="text" id="adm-workbench" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CURRENT RIDE</label>
+                <input type="text" id="adm-ride" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CS2 KIT STATUS</label>
+                <input type="text" id="adm-kit" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM URL</label>
+                <input type="text" id="adm-steam" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SNAPCHAT URL</label>
+                <input type="text" id="adm-snapchat" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">INSTAGRAM URL</label>
+                <input type="text" id="adm-instagram" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD PROFILE URL</label>
+                <input type="text" id="adm-discord" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">DISCORD SERVER INVITE URL</label>
+                <input type="text" id="adm-server" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: CS2 CONFIG & FALLBACK -->
+          <div id="admin-tab-cs2" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">CROSSHAIR SHARE CODE</label>
+                <input type="text" id="adm-cs2-crosshair" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MOUSE DPI</label>
+                <input type="text" id="adm-cs2-dpi" placeholder="800" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">IN-GAME SENSITIVITY</label>
+                <input type="text" id="adm-cs2-sens" placeholder="1.15" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">ZOOM SENSITIVITY</label>
+                <input type="text" id="adm-cs2-zoom" placeholder="1.00" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">RESOLUTION</label>
+                <input type="text" id="adm-cs2-res" placeholder="1440x1080 (4:3 Stretched)" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">STEAM LAUNCH OPTIONS</label>
+                <input type="text" id="adm-cs2-launch" placeholder="-novid -high -freq 165" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">VIEWMODEL &amp; CONSOLE BINDS</label>
+                <textarea id="adm-cs2-viewmodel" rows="3" placeholder="viewmodel_fov 68; viewmodel_offset_x 2.5; viewmodel_offset_y 0; viewmodel_offset_z -1.5;" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25"></textarea>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">MANUAL PREMIER RATING FALLBACK (OPTIONAL)</label>
+                <input type="text" id="adm-cs2-premier-fallback" placeholder="Leave blank to use live Leetify/API telemetry" class="w-full px-3.5 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: PHYSICAL GAME VAULT MANAGER -->
+          <div id="admin-tab-library" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-purple-200 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#0e091d]">
+              <input type="text" id="adm-new-game-title" placeholder="Game Title (e.g. Red Dead Redemption 2)" class="sm:col-span-6 px-3 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+              <select id="adm-new-game-console" class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+                <option value="ps4">PS4</option>
+                <option value="ps3">PS3</option>
+                <option value="psp">PSP</option>
+                <option value="xbox">Xbox 360</option>
+                <option value="xbox_one">Xbox One</option>
+                <option value="xbox_series">Xbox Series X</option>
+                <option value="switch">Switch</option>
+                <option value="wii">Wii</option>
+                <option value="3ds">3DS</option>
+                <option value="dsi">DSi</option>
+              </select>
+              <select id="adm-new-game-condition" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25">
+                <option value="CIB">CIB</option>
+                <option value="Loose">Loose</option>
+                <option value="Boxed">Boxed</option>
+              </select>
+              <button type="button" onclick="adminAddGame()" class="sm:col-span-1 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">
+                +
+              </button>
+            </div>
+
+            <div id="adm-games-list" class="divide-y divide-purple-200/70 dark:divide-violet-500/15 border border-purple-200 dark:border-violet-500/25 rounded-xl overflow-hidden max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <!-- TAB 5: CONSOLE NOTES / SUBTITLES -->
+          <div id="admin-tab-consoles" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <p class="text-slate-500 dark:text-slate-400">Quick-edit firmware subtitles &amp; hardware notes for any console guide:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">SELECT SYSTEM</label>
+                <select id="adm-console-select" onchange="loadConsoleIntoAdminEditor()" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+                  <option value="switch_oled">Switch OLED</option>
+                  <option value="switch_v1">Switch V1</option>
+                  <option value="ps3">PlayStation 3</option>
+                  <option value="xbox">Xbox 360 (Fat)</option>
+                  <option value="wii">Nintendo Wii</option>
+                  <option value="3ds">Nintendo 3DS / 2DS XL</option>
+                  <option value="psp">PlayStation Portable</option>
+                  <option value="dsi">Nintendo DSi</option>
+                  <option value="ps4">PlayStation 4</option>
+                  <option value="xbox_series">Xbox Series X</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">FIRMWARE / SUBTITLE</label>
+                <input type="text" id="adm-console-subtitle" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-500 dark:text-violet-300/75 font-bold mb-1">REQUIRED HARDWARE (COMMA-SEPARATED)</label>
+                <input type="text" id="adm-console-materials" class="w-full px-3 py-2 rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200 dark:border-violet-500/25">
+              </div>
+            </div>
+            <button type="button" onclick="applyConsoleAdminEdit()" class="px-3.5 py-2 rounded-lg border border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-300 font-bold hover:bg-violet-500/25">
+              Apply Console Edit to Draft
+            </button>
+          </div>
+
+          <!-- TAB 6: TV SERIES TRACKER (ZERO-EDIT TVMAZE AUTO-FETCH) -->
+          <div id="admin-tab-series" class="admin-tab-panel hidden space-y-4 font-mono text-xs">
+            <div class="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 p-3.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+              Type a TV show title (add year for remakes, e.g. <code>The Office (2005)</code>) or an IMDb ID (e.g. <code>tt0903747</code>). Clicking <strong>Auto-Add</strong> fetches official title, <strong>2:3</strong> cover art, year, genres, and rating from TVmaze automatically. Data via <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer" class="underline text-fuchsia-500 dark:text-fuchsia-300">TVmaze</a> (CC BY-SA 4.0).
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-purple-200 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#0e091d]">
+              <input type="text" id="adm-new-series-query" onkeydown="if(event.key==='Enter'){event.preventDefault();adminAddSeries();}"
+                     placeholder="Show title or IMDb ID (e.g. Better Call Saul)"
+                     class="sm:col-span-6 px-3 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25 focus:border-fuchsia-500 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed">
+              <select id="adm-new-series-status" class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-white dark:bg-[#191132] border border-purple-200 dark:border-violet-500/25 disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value="watched">Watched</option>
+                <option value="watching">Currently Watching</option>
+              </select>
+              <button type="button" id="adm-series-add-btn" onclick="adminAddSeries()"
+                      class="sm:col-span-3 px-3 py-2 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white font-bold transition-colors">
+                + Auto-Add
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div id="adm-series-summary" class="text-[11px] text-slate-500 dark:text-slate-400">0 shows</div>
+              <button type="button" id="adm-series-fetch-missing-btn" onclick="adminFetchMissingSeriesCovers()"
+                      class="px-3 py-1.5 rounded-lg border border-fuchsia-500/35 bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300 font-bold hover:bg-fuchsia-500/25 disabled:opacity-50 transition-colors">
+                Fetch Missing Covers
+              </button>
+            </div>
+
+            <div id="adm-series-progress" class="hidden rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-[11px] text-violet-700 dark:text-violet-200"></div>
+
+            <div id="adm-series-list" class="divide-y divide-purple-200/70 dark:divide-violet-500/15 border border-purple-200 dark:border-violet-500/25 rounded-xl overflow-hidden max-h-80 overflow-y-auto"></div>
+          </div>
+
+        </div>
+
+        <!-- Sticky Footer Action Bar -->
+        <div class="px-5 py-4 border-t border-purple-200/80 dark:border-violet-500/20 bg-purple-50/90 dark:bg-[#100a22] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="admin-save-status" class="font-mono text-xs text-slate-500 dark:text-violet-300/80 truncate">
+            READY • EDIT ANY TAB &amp; PUSH TO GITHUB
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs shrink-0">
+            <button type="button" onclick="saveAdminDraftLocally()" class="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-violet-500/30 bg-white dark:bg-[#191132] hover:border-violet-400 font-bold">
+              Preview Locally
+            </button>
+            <button type="button" id="btn-push-github" onclick="saveAndPushToGitHub()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-700 text-white font-bold uppercase tracking-wider shadow-lg shadow-violet-600/30 hover:opacity-95 transition-opacity">
+              🚀 Save &amp; Push to GitHub
+            </button>
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -2412,7 +2534,8 @@
         portal: 'nav-portal',
         cs2: 'nav-cs2',
         consoles: 'nav-consoles',
-        library: 'nav-library'
+        library: 'nav-library',
+        series: 'nav-series'
       };
       Object.entries(navMap).forEach(([key, elId]) => {
         const el = document.getElementById(elId);
@@ -2435,7 +2558,7 @@
     }
 
     function hideAllViews() {
-      ['view-portal', 'view-consoles', 'view-detail', 'view-library', 'view-cs2'].forEach(id => {
+      ['view-portal', 'view-consoles', 'view-detail', 'view-library', 'view-cs2', 'view-series'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -2444,6 +2567,12 @@
     function openPortal() { hideAllViews(); document.getElementById('view-portal').classList.remove('hidden'); updateActiveNav('portal'); }
     function openConsoleGuides() { hideAllViews(); document.getElementById('view-consoles').classList.remove('hidden'); updateActiveNav('consoles'); }
     function openCS2Hub() { hideAllViews(); document.getElementById('view-cs2').classList.remove('hidden'); updateActiveNav('cs2'); }
+    function openSeries() {
+      hideAllViews();
+      document.getElementById('view-series').classList.remove('hidden');
+      updateActiveNav('series');
+      if (typeof window.renderSeriesView === 'function') window.renderSeriesView();
+    }
 
     function loadConsole(id) {
       const data = consoleData[id];
@@ -2620,6 +2749,7 @@
     const LS_KEYS = {
       ghConfig: 'speshul07_gh_config_v1',
       localDraft: 'speshul07_hub_draft_v1',
+      localDraftDirty: 'speshul07_hub_draft_dirty_v1',
       adminUnlocked: 'speshul07_admin_unlocked_v1',
       adminPin: 'speshul07_admin_pin_v1'
     };
@@ -2652,6 +2782,7 @@
       cs2Config: JSON.parse(JSON.stringify(CS2_CONFIG)),
       premierFallback: DEFAULT_PREMIER_RATING,
       games: JSON.parse(JSON.stringify(gameDatabase)),
+      tvShows: [{"tvmazeId": null, "imdbId": null, "title": "Dexter", "query": "Dexter", "preferredYear": 2006, "preferredCountry": "US", "status": "watching", "poster": null, "posterHiRes": null, "year": 2006, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Chernobyl", "query": "Chernobyl", "preferredYear": 2019, "preferredCountry": null, "status": "watched", "poster": null, "posterHiRes": null, "year": 2019, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Brooklyn Nine-Nine", "query": "Brooklyn Nine-Nine", "preferredYear": 2013, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2013, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Modern Family", "query": "Modern Family", "preferredYear": 2009, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2009, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Office", "query": "The Office", "preferredYear": 2005, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2005, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Big Bang Theory", "query": "The Big Bang Theory", "preferredYear": 2007, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2007, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Breaking Bad", "query": "Breaking Bad", "preferredYear": 2008, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2008, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Prison Break", "query": "Prison Break", "preferredYear": 2005, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2005, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Sopranos", "query": "The Sopranos", "preferredYear": 1999, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 1999, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Tulsa King", "query": "Tulsa King", "preferredYear": 2022, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2022, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "New Girl", "query": "New Girl", "preferredYear": 2011, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2011, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Superstore", "query": "Superstore", "preferredYear": 2015, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2015, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Good Place", "query": "The Good Place", "preferredYear": 2016, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2016, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Squid Game", "query": "Squid Game", "preferredYear": 2021, "preferredCountry": "KR", "status": "watched", "poster": null, "posterHiRes": null, "year": 2021, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Community", "query": "Community", "preferredYear": 2009, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2009, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Cobra Kai", "query": "Cobra Kai", "preferredYear": 2018, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2018, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Lupin", "query": "Lupin", "preferredYear": 2021, "preferredCountry": "FR", "status": "watched", "poster": null, "posterHiRes": null, "year": 2021, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Ranch", "query": "The Ranch", "preferredYear": 2016, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2016, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Reacher", "query": "Reacher", "preferredYear": 2022, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2022, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "The Flash", "query": "The Flash", "preferredYear": 2014, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2014, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Mo", "query": "Mo", "preferredYear": 2022, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2022, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Supergirl", "query": "Supergirl", "preferredYear": 2015, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2015, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Insatiable", "query": "Insatiable", "preferredYear": 2018, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2018, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Jane the Virgin", "query": "Jane the Virgin", "preferredYear": 2014, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2014, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Car Masters: Rust to Riches", "query": "Car Masters: Rust to Riches", "preferredYear": 2018, "preferredCountry": "US", "status": "watched", "poster": null, "posterHiRes": null, "year": 2018, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}, {"tvmazeId": null, "imdbId": null, "title": "Rust Valley Restorers", "query": "Rust Valley Restorers", "preferredYear": 2018, "preferredCountry": "CA", "status": "watched", "poster": null, "posterHiRes": null, "year": 2018, "premiered": null, "ended": null, "rating": null, "genres": [], "showStatus": null, "network": null, "tvmazeUrl": null, "summary": null}],
       consoleOverrides: {}
     };
 
@@ -2755,6 +2886,7 @@
         profile: { ...DEFAULT_HUB_DATA.profile, ...(data.profile || {}) },
         cs2Config: { ...DEFAULT_HUB_DATA.cs2Config, ...(data.cs2Config || {}) },
         games: Array.isArray(data.games) ? data.games : DEFAULT_HUB_DATA.games,
+        tvShows: Array.isArray(data.tvShows) ? data.tvShows : JSON.parse(JSON.stringify(DEFAULT_HUB_DATA.tvShows)),
         consoleOverrides: data.consoleOverrides || {}
       };
 
@@ -2792,6 +2924,11 @@
         filterGames();
       }
 
+      // 3b. Sync TV Series views & Discord Lanyard ID
+      if (typeof window.renderPortalWatching === 'function') window.renderPortalWatching();
+      if (typeof window.renderSeriesView === 'function') window.renderSeriesView();
+      if (typeof window.syncDiscordPresenceId === 'function') window.syncDiscordPresenceId(p.discord);
+
       // 4. Sync consoleOverrides
       Object.entries(currentHubData.consoleOverrides || {}).forEach(([cid, ov]) => {
         if (consoleData[cid] && ov) {
@@ -2803,12 +2940,21 @@
 
     async function loadSharedHubData() {
       // Step 1: Apply local draft immediately if present so there's zero flash
+      let hasDirtyDraft = false;
       try {
         const localDraft = localStorage.getItem(LS_KEYS.localDraft);
         if (localDraft) {
           applyHubDataToPage(JSON.parse(localDraft));
+          hasDirtyDraft = localStorage.getItem(LS_KEYS.localDraftDirty) === 'true';
         }
-      } catch (e) {}
+      } catch (e) {
+        hasDirtyDraft = false;
+        localStorage.removeItem(LS_KEYS.localDraft);
+        localStorage.removeItem(LS_KEYS.localDraftDirty);
+      }
+
+      // Preserve un-pushed local edits across reloads until pushed or explicitly pulled
+      if (hasDirtyDraft) return;
 
       // Step 2: Fetch global hub-data.json from static root (or raw GitHub fallback using repo path)
       const gh = getGitHubConfig();
@@ -2988,7 +3134,15 @@
       document.getElementById('adm-cs2-premier-fallback').value = currentHubData.premierFallback || '';
 
       renderAdminGamesList();
+      if (typeof window.renderAdminSeriesList === 'function') window.renderAdminSeriesList();
       loadConsoleIntoAdminEditor();
+      if (localStorage.getItem(LS_KEYS.localDraftDirty) === 'true') {
+        const statusEl = document.getElementById('admin-save-status');
+        if (statusEl) {
+          statusEl.innerText = 'UNPUSHED LOCAL DRAFT LOADED — PUSH TO GITHUB OR PULL LATEST TO DISCARD';
+          statusEl.className = 'font-mono text-xs text-amber-500 dark:text-amber-400 font-bold truncate';
+        }
+      }
     }
 
     function collectFormIntoHubData() {
@@ -3051,12 +3205,16 @@
       if (!title) return;
       currentHubData.games.unshift({ title, console: consoleId, condition });
       document.getElementById('adm-new-game-title').value = '';
+      localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(currentHubData));
+      localStorage.setItem(LS_KEYS.localDraftDirty, 'true');
       renderAdminGamesList();
       setAdminStatus(`ADDED "${title}" — CLICK SAVE & PUSH TO PUBLISH`);
     }
 
     function adminRemoveGame(idx) {
       const removed = currentHubData.games.splice(idx, 1);
+      localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(currentHubData));
+      localStorage.setItem(LS_KEYS.localDraftDirty, 'true');
       renderAdminGamesList();
       if (removed[0]) setAdminStatus(`REMOVED "${removed[0].title}" — CLICK SAVE & PUSH TO PUBLISH`);
     }
@@ -3081,6 +3239,8 @@
         consoleData[cid].subtitle = subtitle;
         consoleData[cid].materials = materials;
       }
+      localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(currentHubData));
+      localStorage.setItem(LS_KEYS.localDraftDirty, 'true');
       setAdminStatus(`UPDATED ${cid.toUpperCase()} IN DRAFT`);
     }
 
@@ -3164,6 +3324,7 @@
       const updated = collectFormIntoHubData();
       applyHubDataToPage(updated);
       localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(updated));
+      localStorage.setItem(LS_KEYS.localDraftDirty, 'true');
       setAdminStatus('✓ PREVIEW SAVED LOCALLY (NOT PUSHED TO GITHUB YET)');
     }
 
@@ -3179,6 +3340,7 @@
       const updated = collectFormIntoHubData();
       applyHubDataToPage(updated);
       localStorage.setItem(LS_KEYS.localDraft, JSON.stringify(updated));
+      localStorage.setItem(LS_KEYS.localDraftDirty, 'true');
 
       if (!serverGhStatus.loaded) await loadServerGitHubStatus();
       const gh = getGitHubConfig();
@@ -3220,6 +3382,7 @@
           });
           const result = await proxyRes.json().catch(() => ({}));
           if (!proxyRes.ok) throw new Error(result.error || `Push failed (HTTP ${proxyRes.status})`);
+          localStorage.removeItem(LS_KEYS.localDraftDirty);
           setAdminStatus(`🚀 PUSHED TO GITHUB VIA CLOUDFLARE (${result.sha || 'OK'}) — LIVE FOR EVERYONE IN ~15S!`);
         } catch (err) {
           setAdminStatus(`PUSH FAILED: ${err.message}`, true);
@@ -3268,6 +3431,7 @@
         }
 
         const result = await putRes.json();
+        localStorage.removeItem(LS_KEYS.localDraftDirty);
         const shortSha = result.commit?.sha ? result.commit.sha.slice(0, 7) : 'OK';
         setAdminStatus(`🚀 PUSHED TO GITHUB (${shortSha}) — LIVE FOR EVERYONE IN ~15S!`);
       } catch (err) {
@@ -3279,6 +3443,7 @@
 
     async function pullFromGitHubNow() {
       localStorage.removeItem(LS_KEYS.localDraft);
+      localStorage.removeItem(LS_KEYS.localDraftDirty);
       await loadSharedHubData();
       populateAdminForm();
       setAdminStatus('✓ PULLED LATEST DATA FROM GITHUB / LIVE SITE');
@@ -3298,6 +3463,7 @@
     function resetAllToDefaults() {
       if (!confirm('Reset all local edits back to built-in defaults?')) return;
       localStorage.removeItem(LS_KEYS.localDraft);
+      localStorage.removeItem(LS_KEYS.localDraftDirty);
       applyHubDataToPage(JSON.parse(JSON.stringify(DEFAULT_HUB_DATA)));
       populateAdminForm();
       setAdminStatus('RESET TO BUILT-IN DEFAULTS');
@@ -3370,5 +3536,6 @@
     }
   </script>
   <script src="/js/premier-tracker.js" defer></script>
+  <script src="/js/hub-extras.js" defer></script>
 </body>
 </html>

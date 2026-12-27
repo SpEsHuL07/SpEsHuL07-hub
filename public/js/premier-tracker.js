@@ -6,7 +6,10 @@
 (() => {
   const ENDPOINT = "/api/premier-history?limit=60";
   const CONTAINER_ID = "premier-history-panel";
+  const INITIAL_VISIBLE_ROWS = 5;
   const matchDeltaMap = new Map();
+  let lastPremierData = null;
+  let premierExpanded = false;
 
   window.__premierHistoryByMatchId = matchDeltaMap;
   window.getPremierDeltaForMatch = (matchId) => {
@@ -16,12 +19,28 @@
   };
 
   function escapeHtml(value) {
+    if (typeof window.escapeHtml === "function") return window.escapeHtml(value);
     return String(value ?? "")
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#39;");
+  }
+
+  function formatMapLabel(rawMap) {
+    if (!rawMap || String(rawMap).trim().toLowerCase() === "unknown") return "Rating Snapshot";
+    if (typeof window.formatMapName === "function") return window.formatMapName(rawMap);
+    return String(rawMap).replace(/^(de|cs)_/i, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function getMapIconHtml(rawMap) {
+    if (!rawMap || String(rawMap).trim().toLowerCase() === "unknown") return "";
+    if (typeof window.getCS2MapIconUrl !== "function") return "";
+    const url = window.getCS2MapIconUrl(rawMap);
+    return url
+      ? `<img src="${url}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">`
+      : "";
   }
 
   function getPremierTierColor(rating) {
@@ -44,6 +63,7 @@
   }
 
   function formatRelativeTime(iso) {
+    if (typeof window.formatRelativeTime === "function") return window.formatRelativeTime(iso);
     if (!iso) return "Never";
     const diffMs = Date.now() - Date.parse(iso);
     if (!Number.isFinite(diffMs) || diffMs < 0) return "Just now";
@@ -57,115 +77,149 @@
   }
 
   function buildSparklineSvg(history, accentColor) {
-    if (!Array.isArray(history) || history.length < 2) {
+    const valid = Array.isArray(history)
+      ? history.filter((p) => p && typeof p.rating === "number" && Number.isFinite(p.rating))
+      : [];
+    if (valid.length < 2) {
       return `
-        <div class="h-24 flex items-center justify-center rounded-xl border border-dashed border-purple-300/60 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/70 font-mono text-xs text-slate-400">
+        <div class="h-[92px] flex items-center justify-center rounded-xl border border-dashed border-purple-300/60 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/70 font-mono text-[11px] text-slate-400 text-center px-3">
           Waiting for at least 2 rating snapshots to plot trend...
         </div>`;
     }
 
-    const width = 600;
-    const height = 110;
-    const padX = 10;
-    const padY = 14;
-    const ratings = history.map((p) => p.rating);
+    const width = 340;
+    const height = 92;
+    const padX = 8;
+    const padY = 12;
+    const ratings = valid.map((p) => p.rating);
     const minVal = Math.min(...ratings);
     const maxVal = Math.max(...ratings);
-    const range = Math.max(maxVal - minVal, 100);
+    const range = Math.max(maxVal - minVal, 1);
 
-    const points = history.map((p, idx) => {
-      const x = padX + (idx / (history.length - 1)) * (width - padX * 2);
-      const y = padY + (1 - (p.rating - minVal) / range) * (height - padY * 2);
+    const points = valid.map((p, idx) => {
+      const x = padX + (idx / (valid.length - 1)) * (width - padX * 2);
+      const y = maxVal === minVal
+        ? height / 2
+        : padY + (1 - (p.rating - minVal) / range) * (height - padY * 2);
       return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...p };
     });
 
     const linePath = points.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x},${pt.y}`).join(" ");
     const areaPath = `${linePath} L${points[points.length - 1].x},${height - padY} L${points[0].x},${height - padY} Z`;
     const lastPt = points[points.length - 1];
+    const hitDots = points.map((pt) => {
+      const dTxt = pt.source === "baseline"
+        ? " (BASE)"
+        : (typeof pt.delta === "number" ? ` (${pt.delta > 0 ? "+" : ""}${pt.delta.toLocaleString("en-US")})` : "");
+      const mapTxt = pt.map ? ` • ${formatMapLabel(pt.map)}` : "";
+      return `<circle cx="${pt.x}" cy="${pt.y}" r="6" fill="transparent"><title>${escapeHtml(pt.rating.toLocaleString("en-US") + dTxt + mapTxt)}</title></circle>`;
+    }).join("");
 
     return `
-      <svg viewBox="0 0 ${width} ${height}" class="w-full h-28 overflow-visible" preserveAspectRatio="none" role="img" aria-label="CS2 Premier Rating Trend">
-        <defs>
-          <linearGradient id="premierGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.32" />
-            <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.02" />
-          </linearGradient>
-        </defs>
-        <path d="${areaPath}" fill="url(#premierGrad)" />
-        <path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4.5" fill="${accentColor}" stroke="#191132" stroke-width="2" />
-      </svg>`;
+      <div>
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto overflow-visible" role="img" aria-label="CS2 Premier Rating Trend">
+          <defs>
+            <linearGradient id="premierGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="currentColor" stroke-dasharray="3 3" class="text-purple-300/45 dark:text-violet-500/15" />
+          <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="currentColor" stroke-dasharray="3 3" class="text-purple-300/45 dark:text-violet-500/15" />
+          <path d="${areaPath}" fill="url(#premierGrad)" />
+          <path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4" fill="${accentColor}" stroke-width="2" class="stroke-white dark:stroke-[#191132]" />
+          ${hitDots}
+        </svg>
+        <div class="flex justify-between font-mono text-[9px] text-slate-400 mt-0.5 px-0.5">
+          <span>MIN ${minVal.toLocaleString("en-US")}</span>
+          <span>MAX ${maxVal.toLocaleString("en-US")}</span>
+        </div>
+      </div>`;
   }
 
   function renderPanel(container, data) {
     if (!data || !data.hasData) {
       container.innerHTML = `
-        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-2 shadow-sm shadow-purple-950/10">
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-2 shadow-sm shadow-purple-950/10">
           <div class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</div>
-          <p class="text-sm text-slate-600 dark:text-slate-300">No snapshots saved yet. Trigger <code class="font-mono text-xs text-violet-400">/api/premier-refresh</code> once (or wait up to 15 min for the scheduled Cloudflare Worker cron) to log your baseline rating.</p>
+          <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">No snapshots saved yet. Trigger <code class="text-violet-400">/api/premier-refresh</code> once (or wait up to 15 min for the scheduled cron) to log your baseline rating.</p>
         </div>`;
       return;
     }
 
     const tierColor = getPremierTierColor(data.currentRating);
-    const lastD = formatDelta(data.lastChange, data.history?.length === 1 && data.lastChange === null);
+    const allChanges = [...(data.history ?? [])].reverse();
+    const lastD = formatDelta(data.lastChange, allChanges.length === 1 && data.lastChange === null);
     const d24 = formatDelta(data.delta24h);
     const d7 = formatDelta(data.delta7d);
     const statusBadge =
       data.rankStatus === "unranked_or_expired"
-        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase">Expired / Unplaced</span>`
-        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase">Live • 15m Poll</span>`;
+        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Expired</span>`
+        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase font-bold shrink-0">Live • 15m</span>`;
 
-    const recentChanges = [...(data.history ?? [])].slice(-6).reverse();
-    const rowsHtml = recentChanges
+    const hiddenCount = Math.max(0, allChanges.length - INITIAL_VISIBLE_ROWS);
+    const visibleChanges = premierExpanded ? allChanges : allChanges.slice(0, INITIAL_VISIBLE_ROWS);
+
+    const rowsHtml = visibleChanges
       .map((entry) => {
         const dt = formatDelta(entry.delta, entry.source === "baseline");
-        const mapLabel = entry.map ? escapeHtml(entry.map.replace(/^(de|cs)_/i, "").toUpperCase()) : "—";
-        const scoreLabel = entry.score ? escapeHtml(entry.score) : "";
+        const mapLabel = escapeHtml(formatMapLabel(entry.map));
+        const iconHtml = getMapIconHtml(entry.map);
+        const scoreLabel = entry.score ? ` <span class="text-slate-400 font-normal">• ${escapeHtml(entry.score)}</span>` : "";
+        const ratingTxt = typeof entry.rating === "number" ? entry.rating.toLocaleString("en-US") : "—";
         return `
-          <div class="flex items-center justify-between py-1.5 text-xs font-mono border-b border-purple-200/70 dark:border-violet-500/15 last:border-0">
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="text-slate-400 w-16 shrink-0">${escapeHtml(formatRelativeTime(entry.ts))}</span>
-              <span class="font-bold text-slate-900 dark:text-white shrink-0">${entry.rating.toLocaleString("en-US")}</span>
-              <span class="text-slate-500 dark:text-slate-400 truncate">${mapLabel}${scoreLabel ? ` · ${scoreLabel}` : ""}</span>
+          <div class="py-2 flex items-center justify-between gap-2 font-mono text-xs border-b border-purple-200/70 dark:border-violet-500/15 last:border-0">
+            <div class="flex items-center gap-2 min-w-0">
+              ${iconHtml}
+              <div class="min-w-0">
+                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${mapLabel}${scoreLabel}</div>
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(formatRelativeTime(entry.ts))}</div>
+              </div>
             </div>
-            <span class="font-bold shrink-0 ${dt.cls}">${dt.text}</span>
+            <div class="text-right shrink-0">
+              <div class="font-bold ${dt.cls}">${dt.text}</div>
+              <div class="text-[10px] text-slate-400">${ratingTxt}</div>
+            </div>
           </div>`;
       })
       .join("");
 
+    const toggleBtnHtml = hiddenCount > 0
+      ? `<button type="button" onclick="togglePremierHistoryExpanded()" class="mt-2 w-full py-2 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/75 hover:border-violet-400/60 hover:bg-purple-100/70 dark:hover:bg-violet-500/15 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300 transition-colors duration-200">${premierExpanded ? "SHOW LESS ↑" : `VIEW MORE (${hiddenCount} MORE) ↓`}</button>`
+      : "";
+
     container.innerHTML = `
-      <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-4 shadow-sm shadow-purple-950/10">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</span>
-              ${statusBadge}
+      <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</span>
+          ${statusBadge}
+        </div>
+
+        <div class="flex items-end justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-mono text-2xl sm:text-3xl font-black tracking-tight leading-none" style="color:${tierColor}">
+              ${typeof data.currentRating === "number" ? data.currentRating.toLocaleString("en-US") : "—"}
             </div>
-            <div class="flex items-baseline gap-3">
-              <span class="font-mono text-3xl sm:text-4xl font-black tracking-tight" style="color:${tierColor}">
-                ${typeof data.currentRating === "number" ? data.currentRating.toLocaleString("en-US") : "—"}
-              </span>
-              <span class="font-mono text-sm font-bold ${lastD.cls}">${lastD.text}${lastD.text !== "BASE" && lastD.text !== "—" ? " last" : ""}</span>
-            </div>
+            <div class="font-mono text-xs font-bold mt-1 ${lastD.cls}">${lastD.text}${lastD.text !== "BASE" && lastD.text !== "—" ? " last" : ""}</div>
           </div>
-          <div class="text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+          <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
             <div>Polled: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(formatRelativeTime(data.lastPolledAt))}</span></div>
             <div>Last Δ: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(formatRelativeTime(data.lastChangeAt))}</span></div>
             <div>Peak: <span class="text-violet-500 dark:text-violet-300 font-bold">${data.peakRating ? data.peakRating.toLocaleString("en-US") : "—"}</span></div>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2.5 font-mono text-xs">
-          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-3 py-2">
+        <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
             <div class="text-[10px] text-slate-400 uppercase">24h Δ</div>
             <div class="font-bold ${d24.cls}">${d24.text}</div>
           </div>
-          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-3 py-2">
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
             <div class="text-[10px] text-slate-400 uppercase">7d Δ</div>
             <div class="font-bold ${d7.cls}">${d7.text}</div>
           </div>
-          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-3 py-2">
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
             <div class="text-[10px] text-slate-400 uppercase">Low</div>
             <div class="font-bold text-slate-800 dark:text-slate-200">${data.lowestRating ? data.lowestRating.toLocaleString("en-US") : "—"}</div>
           </div>
@@ -173,12 +227,24 @@
 
         ${buildSparklineSvg(data.history, tierColor)}
 
-        <div class="pt-1">
-          <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400 mb-1.5">Recent Rating Changes</div>
+        <div class="pt-0.5">
+          <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-slate-400 mb-1">
+            <span>${premierExpanded ? `All ${allChanges.length} Changes` : "Past 5 Games"}</span>
+            ${hiddenCount > 0 ? `<span>${allChanges.length} total</span>` : ""}
+          </div>
           <div>${rowsHtml}</div>
+          ${toggleBtnHtml}
         </div>
       </div>`;
   }
+
+  window.togglePremierHistoryExpanded = () => {
+    premierExpanded = !premierExpanded;
+    const container = document.getElementById(CONTAINER_ID);
+    if (container && lastPremierData) {
+      renderPanel(container, lastPremierData);
+    }
+  };
 
   async function loadPremierHistory() {
     const container = document.getElementById(CONTAINER_ID);
@@ -187,6 +253,7 @@
       const res = await fetch(ENDPOINT, { headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      lastPremierData = data;
 
       matchDeltaMap.clear();
       if (Array.isArray(data?.history)) {

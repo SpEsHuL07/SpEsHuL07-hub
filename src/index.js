@@ -698,13 +698,13 @@ async function handleFaceit(request, env) {
 
     const pid = encodeURIComponent(playerData.player_id);
     const [histSettled, statsSettled, eloHistSettled] = await Promise.allSettled([
-      fetchWithTimeout(`https://open.faceit.com/data/v4/players/${pid}/history?game=cs2&limit=15`, {
+      fetchWithTimeout(`https://open.faceit.com/data/v4/players/${pid}/history?game=cs2&limit=30`, {
         headers: authHeaders,
       }),
-      fetchWithTimeout(`https://open.faceit.com/data/v4/players/${pid}/games/cs2/stats?limit=15`, {
+      fetchWithTimeout(`https://open.faceit.com/data/v4/players/${pid}/games/cs2/stats?limit=30`, {
         headers: authHeaders,
       }),
-      fetchWithTimeout(`https://api.faceit.com/stats/v1/stats/time/users/${pid}/games/cs2?size=15`, {
+      fetchWithTimeout(`https://api.faceit.com/stats/v1/stats/time/users/${pid}/games/cs2?size=30`, {
         headers: { Accept: "application/json" },
       }),
     ]);
@@ -795,20 +795,19 @@ async function handleFaceit(request, env) {
       }
     }
 
-    const faceitMatches = Array.from(mergedById.values())
-      .sort((a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0))
-      .slice(0, 15);
+    const allFaceitMatches = Array.from(mergedById.values())
+      .sort((a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0));
 
-    if (faceitMatches.length > 0 && faceitMatches[0].elo === null && responsePayload.elo !== null) {
-      faceitMatches[0].elo = responsePayload.elo;
+    if (allFaceitMatches.length > 0 && allFaceitMatches[0].elo === null && responsePayload.elo !== null) {
+      allFaceitMatches[0].elo = responsePayload.elo;
     }
 
-    faceitMatches.forEach((m, i) => {
-      const prev = faceitMatches[i + 1];
+    allFaceitMatches.forEach((m, i) => {
+      const prev = allFaceitMatches[i + 1];
       m.eloDelta = prev && m.elo !== null && prev.elo !== null ? m.elo - prev.elo : null;
     });
 
-    responsePayload.faceitMatches = faceitMatches;
+    responsePayload.faceitMatches = allFaceitMatches.slice(0, 30);
   };
 
   const fetchLeetify = async () => {

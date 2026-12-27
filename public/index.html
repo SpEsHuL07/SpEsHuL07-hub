@@ -996,6 +996,10 @@
           <span class="text-[10px] opacity-80">COMP MAPS</span>
           <span id="cs2-pill-comp-text">--</span>
         </div>
+        <div id="cs2-pill-kit" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-purple-200/80 dark:border-violet-500/25 bg-white/75 dark:bg-[#191132]/85 text-slate-600 dark:text-violet-300/85 font-bold max-w-full">
+          <span class="text-[10px] opacity-75 shrink-0">CS2 KIT</span>
+          <span id="cfg-kit-display" class="truncate max-w-[200px] sm:max-w-[280px]">Nothing rn :(</span>
+        </div>
       </div>
 
       <!-- Zone 1: 4 Headline Telemetry Cards -->
@@ -1097,9 +1101,6 @@
             </div>
           </div>
 
-          <!-- CS2 Premier History (Cloudflare Workers KV) -->
-          <div id="premier-history-panel"></div>
-
           <!-- Recent Matches Feed -->
           <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-5 shadow-sm shadow-purple-950/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1116,12 +1117,34 @@
             <div id="cs2-matches-list" class="space-y-2.5">
               <div class="py-8 text-center font-mono text-xs text-slate-400">LOADING RECENT MATCHES FROM LEETIFY...</div>
             </div>
+            <div id="cs2-matches-toggle-wrap" class="hidden pt-1">
+              <button type="button" id="cs2-matches-toggle-btn" onclick="toggleCS2MatchesExpanded()"
+                      class="w-full py-2.5 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/75 hover:border-violet-400/60 hover:bg-purple-100/70 dark:hover:bg-violet-500/15 font-mono text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300 transition-colors duration-200">
+                VIEW MORE
+              </button>
+            </div>
           </div>
 
         </div>
 
-        <!-- Right 4 Columns: Quick-Copy Config & Loadout Vault -->
+        <!-- Right 4 Columns: Rating History Graphs + Quick-Copy Config Vault -->
         <div class="lg:col-span-4 space-y-6">
+
+          <!-- CS2 Premier History (Cloudflare Workers KV) -->
+          <div id="premier-history-panel">
+            <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3 shadow-sm shadow-purple-950/10">
+              <div class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</div>
+              <div class="font-mono text-[11px] text-slate-400">LOADING...</div>
+            </div>
+          </div>
+
+          <!-- FACEIT Elo History -->
+          <div id="faceit-elo-panel">
+            <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3 shadow-sm shadow-purple-950/10">
+              <div class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</div>
+              <div class="font-mono text-[11px] text-slate-400">LOADING...</div>
+            </div>
+          </div>
 
           <!-- Crosshair Share Code -->
           <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
@@ -1183,18 +1206,6 @@
               </button>
             </div>
             <pre id="cfg-viewmodel-display" class="font-mono text-xs p-3 rounded-lg border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/80 dark:bg-[#110b24]/90 text-slate-400 whitespace-pre-wrap break-all select-all">NOT SET — EDIT CS2_CONFIG</pre>
-          </div>
-
-          <!-- FACEIT Elo Log -->
-          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 space-y-3 shadow-sm shadow-purple-950/10">
-            <h3 class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo Log</h3>
-            <div id="faceit-elo-log" class="divide-y divide-purple-200/70 dark:divide-violet-500/15"><div class="font-mono text-[11px] text-slate-400">LOADING...</div></div>
-          </div>
-
-          <!-- CS2 Kit Status -->
-          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 flex items-center justify-between gap-3 shadow-sm shadow-purple-950/10">
-            <span class="font-mono text-xs font-bold uppercase tracking-widest text-slate-400">// CS2 Kit</span>
-            <span id="cfg-kit-display" class="font-mono text-xs font-bold text-slate-500 dark:text-violet-300/70">Nothing rn :(</span>
           </div>
 
         </div>
@@ -1272,6 +1283,13 @@
 
     let cachedLeetifyMatches = [];
     let currentCS2MatchFilter = 'all';
+    const CS2_MATCHES_INITIAL_LIMIT = 10;
+    let cs2MatchesExpanded = false;
+
+    let cachedFaceitMatches = [];
+    let cachedFaceitMeta = { level: null, elo: null, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
+    const ELO_HISTORY_INITIAL_LIMIT = 5;
+    let faceitLogExpanded = false;
 
     function renderCS2ConfigVault() {
       const chEl = document.getElementById('cfg-crosshair-display');
@@ -1329,7 +1347,11 @@
       }
 
       const kitEl = document.getElementById('cfg-kit-display');
-      if (kitEl) kitEl.innerText = CS2_CONFIG.cs2Kit || 'Nothing rn :(';
+      if (kitEl) {
+        const kitText = CS2_CONFIG.cs2Kit || 'Nothing rn :(';
+        kitEl.innerText = kitText;
+        kitEl.title = kitText;
+      }
     }
 
     function copyCS2Field(fieldKey, btnEl) {
@@ -1453,6 +1475,24 @@
       return clean.replace(/\b\w/g, c => c.toUpperCase());
     }
 
+    function formatRelativeTime(iso) {
+      if (!iso) return '—';
+      const diffMs = Date.now() - Date.parse(iso);
+      if (!Number.isFinite(diffMs) || diffMs < 0) return 'Just now';
+      const mins = Math.floor(diffMs / 60000);
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      return `${days}d ago`;
+    }
+
+    window.escapeHtml = escapeHtml;
+    window.getCS2MapIconUrl = getCS2MapIconUrl;
+    window.formatMapName = formatMapName;
+    window.formatRelativeTime = formatRelativeTime;
+
     function scaleLeetifyRating(rawVal) {
       if (typeof rawVal !== 'number' || isNaN(rawVal)) return null;
       return Math.abs(rawVal) < 0.25 ? rawVal * 100 : rawVal;
@@ -1501,6 +1541,7 @@
 
     function setCS2MatchFilter(filter) {
       currentCS2MatchFilter = String(filter || 'all').toLowerCase();
+      cs2MatchesExpanded = false;
       document.querySelectorAll('.cs2-mfilter').forEach(btn => {
         btn.className = 'cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white';
       });
@@ -1511,10 +1552,17 @@
       renderCS2Matches();
     }
 
+    function toggleCS2MatchesExpanded() {
+      cs2MatchesExpanded = !cs2MatchesExpanded;
+      renderCS2Matches();
+    }
+
     function inferMatchMode(m) { return m.mode || 'unknown'; }
 
     function renderCS2Matches() {
       const container = document.getElementById('cs2-matches-list');
+      const toggleWrap = document.getElementById('cs2-matches-toggle-wrap');
+      const toggleBtn = document.getElementById('cs2-matches-toggle-btn');
       if (!container) return;
 
       const filtered = cachedLeetifyMatches.filter(m => {
@@ -1525,11 +1573,24 @@
 
       if (!filtered.length) {
         container.innerHTML = `<div class="py-8 text-center font-mono text-xs text-slate-400">NO MATCHES FOUND FOR THIS FILTER.</div>`;
+        if (toggleWrap) toggleWrap.classList.add('hidden');
         return;
       }
 
+      const hiddenCount = Math.max(0, filtered.length - CS2_MATCHES_INITIAL_LIMIT);
+      const visibleMatches = cs2MatchesExpanded ? filtered : filtered.slice(0, CS2_MATCHES_INITIAL_LIMIT);
+
+      if (toggleWrap && toggleBtn) {
+        if (hiddenCount > 0) {
+          toggleWrap.classList.remove('hidden');
+          toggleBtn.innerText = cs2MatchesExpanded ? 'SHOW LESS ↑' : `VIEW MORE (${hiddenCount} MORE) ↓`;
+        } else {
+          toggleWrap.classList.add('hidden');
+        }
+      }
+
       container.innerHTML = '';
-      filtered.forEach(m => {
+      visibleMatches.forEach(m => {
         const isWin = m.outcome === 'W';
         const isLoss = m.outcome === 'L';
         const outcomeBadge = isWin
@@ -1825,25 +1886,209 @@
       });
     }
 
+    function formatSignedDelta(val) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return { text: '—', cls: 'text-slate-400' };
+      if (val > 0) return { text: `+${val.toLocaleString('en-US')}`, cls: 'text-emerald-400' };
+      if (val < 0) return { text: `${val.toLocaleString('en-US')}`, cls: 'text-rose-400' };
+      return { text: '0', cls: 'text-slate-400' };
+    }
+
+    function buildFaceitSparklineSvg(chronologicalPoints, accentColor) {
+      if (!Array.isArray(chronologicalPoints) || chronologicalPoints.length < 2) {
+        return `
+          <div class="h-[92px] flex items-center justify-center rounded-xl border border-dashed border-purple-300/60 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/70 font-mono text-[11px] text-slate-400 text-center px-3">
+            Waiting for at least 2 Elo snapshots to plot trend...
+          </div>`;
+      }
+
+      const width = 340;
+      const height = 92;
+      const padX = 8;
+      const padY = 12;
+      const values = chronologicalPoints.map(p => p.elo);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+      const range = Math.max(maxVal - minVal, 1);
+
+      const pts = chronologicalPoints.map((p, idx) => {
+        const x = padX + (idx / (chronologicalPoints.length - 1)) * (width - padX * 2);
+        const y = maxVal === minVal
+          ? height / 2
+          : padY + (1 - (p.elo - minVal) / range) * (height - padY * 2);
+        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...p };
+      });
+
+      const linePath = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x},${pt.y}`).join(' ');
+      const areaPath = `${linePath} L${pts[pts.length - 1].x},${height - padY} L${pts[0].x},${height - padY} Z`;
+      const lastPt = pts[pts.length - 1];
+      const hitDots = pts.map(pt => {
+        const dTxt = typeof pt.delta === 'number' ? ` (${pt.delta > 0 ? '+' : ''}${pt.delta})` : '';
+        const mapTxt = pt.map ? ` • ${formatMapName(pt.map)}` : '';
+        return `<circle cx="${pt.x}" cy="${pt.y}" r="6" fill="transparent"><title>${escapeHtml(pt.elo.toLocaleString('en-US') + ' ELO' + dTxt + mapTxt)}</title></circle>`;
+      }).join('');
+
+      return `
+        <div>
+          <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto overflow-visible" role="img" aria-label="FACEIT Elo Trend">
+            <defs>
+              <linearGradient id="faceitGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="currentColor" stroke-dasharray="3 3" class="text-purple-300/45 dark:text-violet-500/15" />
+            <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="currentColor" stroke-dasharray="3 3" class="text-purple-300/45 dark:text-violet-500/15" />
+            <path d="${areaPath}" fill="url(#faceitGrad)" />
+            <path d="${linePath}" fill="none" stroke="${accentColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+            <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4" fill="${accentColor}" stroke-width="2" class="stroke-white dark:stroke-[#191132]" />
+            ${hitDots}
+          </svg>
+          <div class="flex justify-between font-mono text-[9px] text-slate-400 mt-0.5 px-0.5">
+            <span>MIN ${minVal.toLocaleString('en-US')}</span>
+            <span>MAX ${maxVal.toLocaleString('en-US')}</span>
+          </div>
+        </div>`;
+    }
+
+    function toggleFaceitLogExpanded() {
+      faceitLogExpanded = !faceitLogExpanded;
+      renderFaceitLog(cachedFaceitMatches);
+    }
+
     function renderFaceitLog(list) {
-      const el = document.getElementById('faceit-elo-log');
-      if (!el) return;
-      if (!list || !list.length) { el.innerHTML = '<div class="font-mono text-[11px] text-slate-400">NO FACEIT HISTORY AVAILABLE</div>'; return; }
-      el.innerHTML = list.slice(0, 10).map((r, i) => {
-        const prev = list[i + 1];
-        const d = (typeof r.eloDelta === 'number')
+      const panel = document.getElementById('faceit-elo-panel');
+      if (!panel) return;
+      cachedFaceitMatches = Array.isArray(list) ? list : [];
+
+      if (!cachedFaceitMatches.length) {
+        panel.innerHTML = `
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-2 shadow-sm shadow-purple-950/10">
+            <div class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</div>
+            <div class="font-mono text-[11px] text-slate-400">NO FACEIT HISTORY AVAILABLE</div>
+          </div>`;
+        return;
+      }
+
+      const withComputedDelta = cachedFaceitMatches.map((r, i) => {
+        const prev = cachedFaceitMatches[i + 1];
+        const delta = (typeof r.eloDelta === 'number')
           ? r.eloDelta
-          : (prev && r.elo && prev.elo ? r.elo - prev.elo : null);
-        const dTxt = d === null ? '--' : (d > 0 ? '+' + d : String(d));
-        const dCls = d === null ? 'text-slate-400' : d > 0 ? 'text-emerald-400' : d < 0 ? 'text-rose-400' : 'text-slate-400';
-        const kd = (typeof r.kills === 'number' && typeof r.deaths === 'number') ? `${r.kills}/${r.deaths}` : '';
+          : (prev && typeof r.elo === 'number' && typeof prev.elo === 'number' ? r.elo - prev.elo : null);
+        return { ...r, _delta: delta };
+      });
+
+      const currentElo = (typeof cachedFaceitMeta.elo === 'number')
+        ? cachedFaceitMeta.elo
+        : (withComputedDelta.find(r => typeof r.elo === 'number')?.elo ?? null);
+
+      const eloValues = withComputedDelta.map(r => r.elo).filter(v => typeof v === 'number' && Number.isFinite(v));
+      if (typeof currentElo === 'number' && !eloValues.includes(currentElo)) eloValues.push(currentElo);
+      const peakElo = eloValues.length ? Math.max(...eloValues) : null;
+      const lowElo = eloValues.length ? Math.min(...eloValues) : null;
+
+      const lastFive = withComputedDelta.slice(0, 5);
+      const lastFiveDeltas = lastFive.map(r => r._delta).filter(v => typeof v === 'number' && Number.isFinite(v));
+      const fiveGameNetDelta = (typeof withComputedDelta[0]?.elo === 'number' && typeof withComputedDelta[5]?.elo === 'number')
+        ? withComputedDelta[0].elo - withComputedDelta[5].elo
+        : (lastFiveDeltas.length ? lastFiveDeltas.reduce((sum, v) => sum + v, 0) : null);
+
+      const wins5 = lastFive.filter(r => r.outcome === 'W').length;
+      const losses5 = lastFive.filter(r => r.outcome === 'L').length;
+      const wl5Text = (wins5 || losses5) ? `${wins5}W-${losses5}L` : '—';
+
+      const lastDelta = formatSignedDelta(withComputedDelta[0]?._delta ?? null);
+      const net5Delta = formatSignedDelta(fiveGameNetDelta);
+      const lvlBadge = cachedFaceitMeta.level
+        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">LVL ${escapeHtml(cachedFaceitMeta.level)}</span>`
+        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">Live • API</span>`;
+
+      const chartPoints = [...withComputedDelta]
+        .filter(r => typeof r.elo === 'number' && Number.isFinite(r.elo))
+        .reverse()
+        .map(r => ({ elo: r.elo, delta: r._delta, map: r.map }));
+
+      const hiddenCount = Math.max(0, withComputedDelta.length - ELO_HISTORY_INITIAL_LIMIT);
+      const visibleRows = faceitLogExpanded
+        ? withComputedDelta
+        : withComputedDelta.slice(0, ELO_HISTORY_INITIAL_LIMIT);
+
+      const rowsHtml = visibleRows.map(r => {
+        const dt = formatSignedDelta(r._delta);
         const iconUrl = getCS2MapIconUrl(r.map);
         const iconHtml = iconUrl
           ? `<img src="${iconUrl}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">`
           : '';
-        const eloTxt = (typeof r.elo === 'number') ? r.elo.toLocaleString('en-US') : '--';
-        return `<div class="py-2 flex items-center justify-between gap-3 font-mono text-xs"><span class="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-300 min-w-0 truncate">${iconHtml}<span class="truncate">${escapeHtml(formatMapName(r.map))}${r.score ? ' • ' + escapeHtml(r.score) : ''}</span></span><span class="flex gap-3 shrink-0"><span class="text-slate-400">${kd}</span><span class="text-slate-400">${eloTxt}</span><span class="font-bold ${dCls}">${dTxt}</span></span></div>`;
+        const kd = (typeof r.kills === 'number' && typeof r.deaths === 'number') ? `${r.kills}/${r.deaths}` : '';
+        const when = r.finishedAt ? formatRelativeTime(r.finishedAt) : '';
+        const subline = [kd, when].filter(Boolean).join(' • ') || (r.outcome === 'W' ? 'WIN' : r.outcome === 'L' ? 'LOSS' : '—');
+        const eloTxt = (typeof r.elo === 'number') ? r.elo.toLocaleString('en-US') : '—';
+        return `
+          <div class="py-2 flex items-center justify-between gap-2 font-mono text-xs border-b border-purple-200/70 dark:border-violet-500/15 last:border-0">
+            <div class="flex items-center gap-2 min-w-0">
+              ${iconHtml}
+              <div class="min-w-0">
+                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${escapeHtml(formatMapName(r.map))}${r.score ? ` <span class="text-slate-400 font-normal">• ${escapeHtml(r.score)}</span>` : ''}</div>
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(subline)}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-bold ${dt.cls}">${dt.text}</div>
+              <div class="text-[10px] text-slate-400">${eloTxt}</div>
+            </div>
+          </div>`;
       }).join('');
+
+      const toggleBtnHtml = hiddenCount > 0
+        ? `<button type="button" onclick="toggleFaceitLogExpanded()" class="mt-2 w-full py-2 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/75 hover:border-[#ff5500]/50 hover:bg-[#ff5500]/10 font-mono text-[11px] font-bold uppercase tracking-wider text-[#ff5500] transition-colors duration-200">${faceitLogExpanded ? 'SHOW LESS ↑' : `VIEW MORE (${hiddenCount} MORE) ↓`}</button>`
+        : '';
+
+      panel.innerHTML = `
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</span>
+            ${lvlBadge}
+          </div>
+
+          <div class="flex items-end justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#ff5500] leading-none">
+                ${typeof currentElo === 'number' ? currentElo.toLocaleString('en-US') : '—'}
+              </div>
+              <div class="font-mono text-xs font-bold mt-1 ${lastDelta.cls}">${lastDelta.text}${lastDelta.text !== '—' ? ' last' : ''}</div>
+            </div>
+            <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
+              <div>Last: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(withComputedDelta[0]?.finishedAt ? formatRelativeTime(withComputedDelta[0].finishedAt) : '—')}</span></div>
+              <div>Peak: <span class="text-[#ff5500] font-bold">${peakElo !== null ? peakElo.toLocaleString('en-US') : '—'}</span></div>
+              <div>Games: <span class="text-slate-800 dark:text-slate-200">${withComputedDelta.length}</span></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">5G Δ</div>
+              <div class="font-bold ${net5Delta.cls}">${net5Delta.text}</div>
+            </div>
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">5G W-L</div>
+              <div class="font-bold text-slate-800 dark:text-slate-200">${wl5Text}</div>
+            </div>
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">Low</div>
+              <div class="font-bold text-slate-800 dark:text-slate-200">${lowElo !== null ? lowElo.toLocaleString('en-US') : '—'}</div>
+            </div>
+          </div>
+
+          ${buildFaceitSparklineSvg(chartPoints, '#ff5500')}
+
+          <div class="pt-0.5">
+            <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-slate-400 mb-1">
+              <span>${faceitLogExpanded ? `All ${withComputedDelta.length} Games` : 'Past 5 Games'}</span>
+              ${hiddenCount > 0 ? `<span>${withComputedDelta.length} total</span>` : ''}
+            </div>
+            <div>${rowsHtml}</div>
+            ${toggleBtnHtml}
+          </div>
+        </div>`;
     }
 
     async function loadCS2Ratings(manualRefresh = false) {
@@ -1863,6 +2108,11 @@
         if (data.error && !data.level && !data.elo && !data.premierRating && !data.leetify) {
           throw new Error(data.error);
         }
+        cachedFaceitMeta = {
+          level: data.level ?? null,
+          elo: typeof data.elo === 'number' ? data.elo : null,
+          profileUrl: data.profileUrl || 'https://www.faceit.com/en/players/SpEsHuL07'
+        };
         applyFaceitBadge(data.level, data.elo, data.profileUrl);
         applyLeetifyTelemetry(data.leetify || null);
 
@@ -1893,9 +2143,11 @@
         }
       } catch (err) {
         console.warn('[SpEsHuL07 Hub] Local/Cloudflare API endpoint unavailable, using fallback:', err.message);
+        cachedFaceitMeta = { level: null, elo: null, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
         applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
         applyPremierBadge(currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
         applyLeetifyTelemetry(null);
+        renderFaceitLog([]);
       }
       if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ REFRESH';
     }

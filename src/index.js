@@ -1,5 +1,5 @@
 // SpEsHuL07 Hub — Unified Cloudflare Worker
-// Handles API endpoints (/api/faceit, /api/github-sync, /api/premier-history, /api/premier-refresh),
+// Handles API endpoints (/api/faceit, /api/github-sync, /api/premier-history, /api/premier-refresh, /api/discord-app-icon),
 // scheduled Premier polling (Workers KV binding: env.PREMIER_KV), and static hosting (env.ASSETS -> ./public).
 
 const LEETIFY_BASE = "https://api-public.cs-prod.leetify.com";
@@ -15,6 +15,22 @@ const DEFAULT_GH_REPO = "SpEsHuL07-hub";
 const DEFAULT_GH_BRANCH = "main";
 const DEFAULT_GH_PATH = "public/hub-data.json";
 const GH_COMMIT_MESSAGE = "chore(hub): update hub-data.json via Admin Panel";
+
+const DISCORD_DETECTABLE_KV_KEY = "discord_detectable_icons_v1";
+const DISCORD_API_TIMEOUT_MS = 5000;
+const DISCORD_DETECTABLE_TIMEOUT_MS = 12000;
+const DISCORD_DETECTABLE_MEM_TTL_MS = 60 * 60 * 1000;
+const DISCORD_DETECTABLE_KV_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DISCORD_DETECTABLE_FAIL_COOLDOWN_MS = 5 * 60 * 1000;
+const DISCORD_ICON_REDIRECT_TTL_SEC = 86400;
+const DISCORD_ICON_MISS_TTL_SEC = 3600;
+const DISCORD_ICON_ERR_TTL_SEC = 300;
+const DISCORD_USER_AGENT = "SpEsHuL07-Hub/1.0 (+https://speshul07.win)";
+
+let discordDetectableMem = null;
+let discordDetectableMemAt = 0;
+let discordDetectableLastFailAt = 0;
+let discordDetectableInFlight = null;
 
 // Used ONLY as a last-resort fallback when Leetify omits mode/rank metadata.
 // de_cache removed; explicit API mode signals take priority.
@@ -1256,6 +1272,288 @@ async function runPollPremier(env, cronLabel = "*/15 * * * *") {
   );
 }
 
+// ---------- Endpoint: /api/discord-app-icon ----------
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function normalizeGameName(raw) {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[™®©]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function isValidSnowflake(val) {
+  return /^\d{15,22}$/.test(String(val || ""));
+}
+
+function isValidDiscordIconHash(val) {
+  return /^[a-zA-Z0-9_-]{8,128}$/.test(String(val || ""));
+}
+
+function buildDiscordAppIconUrl(appId, iconHash) {
+  const ext = iconHash.startsWith("a_") ? "gif" : "png";
+  return `https://cdn.discordapp.com/app-icons/${encodeURIComponent(appId)}/${encodeURIComponent(iconHash)}.${ext}?size=128`;
+}
+
+function isValidDetectableCatalog(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === "object" &&
+    obj.byId &&
+    typeof obj.byId === "object" &&
+    obj.byName &&
+    typeof obj.byName === "object" &&
+    Object.keys(obj.byId).length > 0
+  );
+}
+
+async function fetchCompactedDetectableCatalog() {
+  const res = await fetchWithTimeout(
+    "https://discord.com/api/v10/applications/detectable",
+    {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": DISCORD_USER_AGENT,
+      },
+    },
+    DISCORD_DETECTABLE_TIMEOUT_MS
+  );
+  if (!res.ok) {
+    throw new Error(`Discord detectable HTTP ${res.status}`);
+  }
+  const list = await res.json();
+  if (!Array.isArray(list)) {
+    throw new Error("Discord detectable payload was not an array");
+  }
+
+  const byId = Object.create(null);
+  const byName = Object.create(null);
+
+  // Pass 1: primary names take priority over aliases
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const id = String(entry.id || "").trim();
+    const icon = String(entry.icon_hash || entry.icon || "").trim();
+    if (!isValidSnowflake(id) || !isValidDiscordIconHash(icon)) continue;
+    byId[id] = icon;
+    const norm = normalizeGameName(entry.name);
+    if (norm && !byName[norm]) {
+      byName[norm] = id;
+    }
+  }
+
+  // Pass 2: aliases only fill names not already claimed by a primary title
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const id = String(entry.id || "").trim();
+    if (!byId[id] || !Array.isArray(entry.aliases)) continue;
+    for (const alias of entry.aliases) {
+      if (typeof alias !== "string") continue;
+      const norm = normalizeGameName(alias);
+      if (norm && !byName[norm]) {
+        byName[norm] = id;
+      }
+    }
+  }
+
+  if (Object.keys(byId).length === 0) {
+    throw new Error("Discord detectable catalog returned no valid icons");
+  }
+
+  return { updatedAt: Date.now(), byId, byName };
+}
+
+async function loadDiscordDetectableIcons(env) {
+  const now = Date.now();
+  if (discordDetectableMem && now - discordDetectableMemAt < DISCORD_DETECTABLE_MEM_TTL_MS) {
+    return discordDetectableMem;
+  }
+  if (discordDetectableInFlight) {
+    return discordDetectableInFlight;
+  }
+
+  discordDetectableInFlight = (async () => {
+    let staleCatalog = discordDetectableMem;
+
+    if (env?.PREMIER_KV) {
+      try {
+        const kvVal = await env.PREMIER_KV.get(DISCORD_DETECTABLE_KV_KEY, { type: "json" });
+        if (isValidDetectableCatalog(kvVal)) {
+          staleCatalog = kvVal;
+          const updatedAt = Number(kvVal.updatedAt) || 0;
+          if (Date.now() - updatedAt < DISCORD_DETECTABLE_KV_TTL_MS) {
+            discordDetectableMem = kvVal;
+            discordDetectableMemAt = Date.now();
+            return kvVal;
+          }
+        }
+      } catch (err) {
+        console.warn("discord detectable KV read failed:", err?.message || err);
+      }
+    }
+
+    if (Date.now() - discordDetectableLastFailAt < DISCORD_DETECTABLE_FAIL_COOLDOWN_MS) {
+      return staleCatalog || null;
+    }
+
+    try {
+      const fresh = await fetchCompactedDetectableCatalog();
+      discordDetectableMem = fresh;
+      discordDetectableMemAt = Date.now();
+      discordDetectableLastFailAt = 0;
+
+      if (env?.PREMIER_KV) {
+        try {
+          await env.PREMIER_KV.put(DISCORD_DETECTABLE_KV_KEY, JSON.stringify(fresh));
+        } catch (err) {
+          console.warn("discord detectable KV write failed:", err?.message || err);
+        }
+      }
+      return fresh;
+    } catch (err) {
+      discordDetectableLastFailAt = Date.now();
+      console.warn("discord detectable fetch failed:", err?.message || err);
+      return staleCatalog || null;
+    }
+  })();
+
+  try {
+    return await discordDetectableInFlight;
+  } finally {
+    discordDetectableInFlight = null;
+  }
+}
+
+async function handleDiscordAppIcon(request, env, ctx) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return jsonResponse({ error: "Method not allowed" }, 405);
+  }
+
+  const url = new URL(request.url);
+  const rawId = (url.searchParams.get("id") || "").trim();
+  const appId = isValidSnowflake(rawId) ? rawId : "";
+  const rawName = (url.searchParams.get("name") || "").trim().slice(0, 100);
+  const normName = normalizeGameName(rawName);
+
+  if (!appId && !normName) {
+    return jsonResponse({ error: "Missing valid id or name parameter" }, 400);
+  }
+
+  // Canonical cache key avoids query-string cache busting
+  const cacheUrl = new URL(url.origin + "/api/discord-app-icon");
+  if (appId) cacheUrl.searchParams.set("id", appId);
+  if (normName) cacheUrl.searchParams.set("name", normName);
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+
+  let edgeCache = null;
+  try {
+    edgeCache = typeof caches !== "undefined" ? caches.default : null;
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        return request.method === "HEAD"
+          ? new Response(null, { status: hit.status, headers: hit.headers })
+          : hit;
+      }
+    }
+  } catch (_) {}
+
+  const writeEdgeCache = (res) => {
+    if (!edgeCache || request.method !== "GET") return;
+    try {
+      const p = edgeCache.put(cacheKey, res.clone());
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+    } catch (_) {}
+  };
+
+  const makeRedirect = (targetId, targetIcon, source) => {
+    const cdnUrl = buildDiscordAppIconUrl(targetId, targetIcon);
+    const res = new Response(null, {
+      status: 302,
+      headers: {
+        Location: cdnUrl,
+        "Cache-Control": `public, max-age=${DISCORD_ICON_REDIRECT_TTL_SEC}`,
+        "Access-Control-Allow-Origin": "*",
+        "X-Icon-Source": source,
+      },
+    });
+    writeEdgeCache(res);
+    return res;
+  };
+
+  let hadUpstreamError = false;
+
+  // Tier 1: Direct unauthenticated /rpc lookup when application_id is known
+  if (appId) {
+    try {
+      const rpcRes = await fetchWithTimeout(
+        `https://discord.com/api/v10/applications/${encodeURIComponent(appId)}/rpc`,
+        {
+          headers: {
+            Accept: "application/json",
+            "User-Agent": DISCORD_USER_AGENT,
+          },
+        },
+        DISCORD_API_TIMEOUT_MS
+      );
+      if (rpcRes.ok) {
+        const rpcData = await rpcRes.json();
+        const rpcIcon = String(rpcData?.icon_hash || rpcData?.icon || "").trim();
+        if (isValidDiscordIconHash(rpcIcon)) {
+          return makeRedirect(appId, rpcIcon, "rpc");
+        }
+      } else if (rpcRes.status === 429 || rpcRes.status >= 500) {
+        hadUpstreamError = true;
+      }
+    } catch (_) {
+      hadUpstreamError = true;
+    }
+  }
+
+  // Tier 2: Compacted Discord detectable catalog (KV-cached 7d)
+  try {
+    const catalog = await loadDiscordDetectableIcons(env);
+    if (catalog) {
+      if (appId && hasOwn(catalog.byId, appId) && isValidDiscordIconHash(catalog.byId[appId])) {
+        return makeRedirect(appId, catalog.byId[appId], "detectable-id");
+      }
+      if (normName && hasOwn(catalog.byName, normName)) {
+        const matchedId = catalog.byName[normName];
+        if (isValidSnowflake(matchedId) && hasOwn(catalog.byId, matchedId)) {
+          const matchedIcon = catalog.byId[matchedId];
+          if (isValidDiscordIconHash(matchedIcon)) {
+            return makeRedirect(matchedId, matchedIcon, "detectable-name");
+          }
+        }
+      }
+    } else if (
+      discordDetectableLastFailAt &&
+      Date.now() - discordDetectableLastFailAt < DISCORD_DETECTABLE_FAIL_COOLDOWN_MS
+    ) {
+      hadUpstreamError = true;
+    }
+  } catch (_) {
+    hadUpstreamError = true;
+  }
+
+  const missTtl = hadUpstreamError ? DISCORD_ICON_ERR_TTL_SEC : DISCORD_ICON_MISS_TTL_SEC;
+  const missHeaders = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": `public, max-age=${missTtl}`,
+    "Access-Control-Allow-Origin": "*",
+  };
+  const missRes = new Response(
+    request.method === "HEAD" ? null : JSON.stringify({ error: "Icon not found" }),
+    { status: 404, headers: missHeaders }
+  );
+  writeEdgeCache(missRes);
+  return missRes;
+}
+
 // ---------- Worker Entrypoint ----------
 
 export default {
@@ -1267,6 +1565,7 @@ export default {
     if (apiPath === "/api/github-sync") return handleGithubSync(request, env);
     if (apiPath === "/api/premier-history") return handlePremierHistory(request, env);
     if (apiPath === "/api/premier-refresh") return handlePremierRefresh(request, env);
+    if (apiPath === "/api/discord-app-icon") return handleDiscordAppIcon(request, env, ctx);
 
     if (apiPath.startsWith("/api/")) {
       return jsonResponse({ error: "Not found" }, 404);

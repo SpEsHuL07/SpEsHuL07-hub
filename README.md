@@ -26,6 +26,7 @@ Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuri
 | Endpoint / Trigger | Method | Cache / Protection | Purpose |
 | :--- | :--- | :--- | :--- |
 | `/api/faceit` | `GET` | Edge cached (`max-age=120`) | Returns live FACEIT Data API v4 & Leetify telemetry |
+| `/api/discord-app-icon` | `GET` / `HEAD` | Edge cached (`max-age=86400` on hit) | Redirects to Discord app icons for detected games via `/applications/{id}/rpc` and KV-cached detectable catalog fallback |
 | `/api/premier-history` | `GET` | Edge cached (`max-age=60`) | Reads persisted Premier rating & match history from Workers KV (`PREMIER_KV`) |
 | `/api/premier-refresh` | `POST` | `no-store`, `x-refresh-token`, rate limited | Triggers an on-demand Leetify telemetry refresh and updates KV |
 | `/api/github-sync` | `GET` / `POST` | `no-store`, `x-admin-pin`, rate limited | Verifies `ADMIN_PIN` and commits `public/hub-data.json` updates via the GitHub Contents API |

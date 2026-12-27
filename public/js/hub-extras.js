@@ -1,6 +1,7 @@
 /**
  * SpEsHuL07 Hub — v4 Extras
- *  1. Live Discord Presence via Lanyard (WebSocket + REST fallback, hover/tap profile card,
+ *  1. Live Discord Presence via Lanyard (WebSocket + REST fallback, always-visible profile card,
+ *     hover/tap drawer for extra activities, /api/discord-app-icon game icon lookup,
  *     live progress bar & "X min left" / elapsed timers)
  *  2. TV Series Vault (2:3 TVmaze posters, Currently Watching spotlight on Portal,
  *     Watched grid with search & sort)
@@ -11,6 +12,7 @@
   const DEFAULT_DISCORD_ID = "606544261420154890";
   const LANYARD_WS_URL = "wss://api.lanyard.rest/socket";
   const LANYARD_REST_BASE = "https://api.lanyard.rest/v1/users/";
+  const DISCORD_ICON_API_BASE = "/api/discord-app-icon";
   const TVMAZE_BASE = "https://api.tvmaze.com";
 
   // ---------------------------------------------------------------------------
@@ -92,12 +94,40 @@
   let discordCardPinned = false;
   let discordHovering = false;
   let discordHoverTimer = null;
+  let discordHasExtras = false;
 
   const STATUS_META = {
-    online:  { label: "Online",          dot: "bg-emerald-500", text: "text-emerald-500", ring: "ring-emerald-500/40" },
-    idle:    { label: "Idle",            dot: "bg-amber-400",   text: "text-amber-400",   ring: "ring-amber-400/40" },
-    dnd:     { label: "Do Not Disturb",  dot: "bg-rose-500",    text: "text-rose-400",    ring: "ring-rose-500/40" },
-    offline: { label: "Offline",         dot: "bg-slate-400",   text: "text-slate-400",   ring: "ring-slate-400/30" },
+    online:  { label: "Online",         dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", ring: "ring-emerald-500/40", hoverBorder: "hover:border-emerald-500/45" },
+    idle:    { label: "Idle",           dot: "bg-amber-400",   text: "text-amber-600 dark:text-amber-400",     ring: "ring-amber-400/40",   hoverBorder: "hover:border-amber-400/45" },
+    dnd:     { label: "Do Not Disturb", dot: "bg-rose-500",    text: "text-rose-600 dark:text-rose-400",       ring: "ring-rose-500/40",    hoverBorder: "hover:border-rose-500/45" },
+    offline: { label: "Offline",        dot: "bg-slate-400",   text: "text-slate-500 dark:text-slate-400",     ring: "ring-slate-400/30",   hoverBorder: "hover:border-slate-400/40" },
+  };
+
+  const DISCORD_MARK_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="w-5 h-5 text-white"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>`;
+
+  function getActivityFallbackSvg(type) {
+    if (Number(type) === 2) {
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-6 h-6 text-emerald-500 dark:text-emerald-400"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+    }
+    if (Number(type) === 3 || Number(type) === 1) {
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-6 h-6 text-fuchsia-500 dark:text-fuchsia-400"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>`;
+    }
+    // Gamepad fallback for Playing / Competing / default
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-6 h-6 text-[#5865F2] dark:text-indigo-300"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>`;
+  }
+
+  // XSS-safe chained fallback handler (reads URL from data attribute, never inline JS string)
+  window.__discordIconErr = (img) => {
+    if (!img) return;
+    const next = img.getAttribute("data-fallback-src");
+    if (next && img.getAttribute("data-fb-tried") !== "1") {
+      img.setAttribute("data-fb-tried", "1");
+      img.src = next;
+      return;
+    }
+    img.classList.add("hidden");
+    const box = img.nextElementSibling;
+    if (box) box.classList.remove("hidden");
   };
 
   function getActivityVerb(type) {
@@ -124,6 +154,18 @@
       return `https://cdn.discordapp.com/app-assets/${encodeURIComponent(appId)}/${encodeURIComponent(assetVal)}.png`;
     }
     return null;
+  }
+
+  function buildAppIconFallbackUrl(appId, name, type) {
+    const cleanId = appId ? String(appId).trim() : "";
+    const validId = /^\d{15,22}$/.test(cleanId) ? cleanId : "";
+    const isGameLike = Number(type) === 0 || Number(type) === 5;
+    const params = new URLSearchParams();
+    if (validId) params.set("id", validId);
+    // Only use game-name lookup for Playing/Competing so non-game titles (e.g., movies on Nuvio) never mismatch
+    if (isGameLike && name) params.set("name", String(name).trim().slice(0, 100));
+    const qs = params.toString();
+    return qs ? `${DISCORD_ICON_API_BASE}?${qs}` : null;
   }
 
   function getDiscordAvatarUrl(user) {
@@ -195,21 +237,28 @@
       if (presence.listening_to_spotify && presence.spotify && (act.id === "spotify:1" || (act.type === 2 && act.name === "Spotify"))) {
         continue;
       }
+      const actName = act.name || "Activity";
+      const appId = act.application_id ? String(act.application_id).trim() : null;
+      const largeImage = resolveDiscordAsset(act.assets?.large_image, appId);
+      const iconFallbackUrl = buildAppIconFallbackUrl(appId, actName, act.type);
+
       items.push({
-        key: `${act.type}-${act.application_id || act.name}`,
+        key: `${act.type}-${appId || actName}`,
         type: act.type,
         verb: getActivityVerb(act.type),
-        name: act.name || "Activity",
+        name: actName,
+        applicationId: appId,
         details: act.details || null,
         state: act.state || null,
-        largeImage: resolveDiscordAsset(act.assets?.large_image, act.application_id),
+        largeImage,
+        iconFallbackUrl,
         largeText: act.assets?.large_text || null,
-        smallImage: resolveDiscordAsset(act.assets?.small_image, act.application_id),
+        smallImage: resolveDiscordAsset(act.assets?.small_image, appId),
         smallText: act.assets?.small_text || null,
         start: typeof act.timestamps?.start === "number" ? act.timestamps.start : null,
         end: typeof act.timestamps?.end === "number" ? act.timestamps.end : null,
         accent: act.type === 3 ? "bg-fuchsia-500" : act.type === 1 ? "bg-purple-500" : act.type === 2 ? "bg-emerald-500" : "bg-violet-500",
-        labelColor: act.type === 3 ? "text-fuchsia-400" : act.type === 1 ? "text-purple-400" : act.type === 2 ? "text-emerald-400" : "text-indigo-400",
+        labelColor: act.type === 3 ? "text-fuchsia-600 dark:text-fuchsia-400" : act.type === 1 ? "text-purple-600 dark:text-purple-400" : act.type === 2 ? "text-emerald-600 dark:text-emerald-400" : "text-indigo-600 dark:text-indigo-400",
         isSpotify: false,
       });
     }
@@ -221,9 +270,11 @@
         type: 2,
         verb: "Listening to",
         name: sp.song || "Spotify",
+        applicationId: null,
         details: sp.artist ? String(sp.artist).replace(/;\s*/g, ", ") : null,
         state: sp.album || null,
         largeImage: toHttps(sp.album_art_url) || null,
+        iconFallbackUrl: null,
         largeText: sp.album || "Spotify",
         smallImage: null,
         smallText: null,
@@ -236,11 +287,126 @@
       });
     }
 
-    // Priority order for compact headline: Watching/Streaming -> Playing -> Listening -> Competing
+    // Priority order for main slot: Watching -> Streaming -> Playing -> Listening -> Competing
     const rank = (t) => (t === 3 ? 0 : t === 1 ? 1 : t === 0 ? 2 : t === 2 ? 3 : 4);
     items.sort((a, b) => rank(a.type) - rank(b.type));
 
     return { customStatus, items };
+  }
+
+  function renderActivityCard(act, now) {
+    const hasRange = act.start && act.end && act.end > act.start;
+    const pct = hasRange ? Math.max(0, Math.min(100, ((now - act.start) / (act.end - act.start)) * 100)) : 0;
+
+    // Deduplicate redundant details/state lines (e.g. Nuvio sending show title as both name and details)
+    const nameNorm = String(act.name || "").trim().toLowerCase();
+    const detailsText = act.details && String(act.details).trim().toLowerCase() !== nameNorm
+      ? String(act.details).trim()
+      : "";
+    const detailsNorm = detailsText.toLowerCase();
+    const stateText = act.state &&
+      String(act.state).trim().toLowerCase() !== nameNorm &&
+      String(act.state).trim().toLowerCase() !== detailsNorm
+      ? String(act.state).trim()
+      : "";
+
+    const primarySrc = act.largeImage || act.iconFallbackUrl || null;
+    const secondarySrc = act.largeImage && act.iconFallbackUrl ? act.iconFallbackUrl : null;
+    const fallbackBoxClass = "w-14 h-14 rounded-xl border border-purple-200/70 dark:border-violet-500/30 bg-[#5865F2]/10 dark:bg-[#1a1236] flex items-center justify-center";
+    const smallBadgeHtml = act.smallImage
+      ? `<img src="${esc(act.smallImage)}" alt="" title="${esc(act.smallText || "")}" class="w-5 h-5 rounded-full object-cover absolute -bottom-1 -right-1 ring-2 ring-white dark:ring-[#150e2b] bg-[#110b24]" onerror="this.style.display='none'">`
+      : "";
+
+    const imgHtml = primarySrc
+      ? `
+        <div class="relative w-14 h-14 shrink-0">
+          <img src="${esc(primarySrc)}"
+               ${secondarySrc ? `data-fallback-src="${esc(secondarySrc)}"` : ""}
+               alt=""
+               title="${esc(act.largeText || act.name)}"
+               class="w-14 h-14 rounded-xl object-cover border border-purple-200/60 dark:border-violet-500/30 bg-[#110b24]"
+               onerror="window.__discordIconErr(this)">
+          <div class="hidden ${fallbackBoxClass}">${getActivityFallbackSvg(act.type)}</div>
+          ${smallBadgeHtml}
+        </div>`
+      : `
+        <div class="relative w-14 h-14 shrink-0">
+          <div class="${fallbackBoxClass}">${getActivityFallbackSvg(act.type)}</div>
+          ${smallBadgeHtml}
+        </div>`;
+
+    let timingHtml = "";
+    if (hasRange) {
+      timingHtml = `
+        <div class="pt-2 space-y-1">
+          <div class="h-1.5 w-full rounded-full bg-purple-200/80 dark:bg-white/10 overflow-hidden">
+            <div data-dprog-start="${act.start}" data-dprog-end="${act.end}" class="h-full rounded-full ${act.accent} transition-all duration-1000 linear" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+          <div class="flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
+            <span data-dtime-start="${act.start}" data-dtime-end="${act.end}" data-dtime-mode="elapsed-pair">${formatClock(Math.min(now - act.start, act.end - act.start))}</span>
+            <span data-dtime-end="${act.end}" data-dtime-mode="long-left" class="font-bold ${act.labelColor}">${formatRemainingLong(act.end - now)}</span>
+            <span>${formatClock(act.end - act.start)}</span>
+          </div>
+        </div>`;
+    } else if (act.start) {
+      timingHtml = `
+        <div class="pt-1 font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+          <span>●</span>
+          <span data-dtime-start="${act.start}" data-dtime-mode="elapsed-text">${formatClock(now - act.start)} elapsed</span>
+        </div>`;
+    } else if (act.end && act.end > now) {
+      timingHtml = `
+        <div class="pt-1 font-mono text-[10px] font-bold ${act.labelColor}">
+          <span data-dtime-end="${act.end}" data-dtime-mode="long-left">${formatRemainingLong(act.end - now)}</span>
+        </div>`;
+    }
+
+    const titleHtml = act.trackUrl
+      ? `<a href="${esc(act.trackUrl)}" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-900 dark:text-white hover:underline truncate block">${esc(act.name)}</a>`
+      : `<div class="font-bold text-slate-900 dark:text-white truncate">${esc(act.name)}</div>`;
+
+    return `
+      <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/75 dark:bg-[#0e091d]/90 p-3 space-y-1.5">
+        <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider font-bold ${act.labelColor}">
+          <span>${esc(act.verb)}${act.isSpotify ? " Spotify" : ""}</span>
+          ${act.end && act.end > now ? `<span data-dtime-end="${act.end}" data-dtime-mode="compact-left" class="opacity-90">${formatRemainingShort(act.end - now)}</span>` : ""}
+        </div>
+        <div class="flex items-center gap-3">
+          ${imgHtml}
+          <div class="min-w-0 flex-1 text-xs leading-snug">
+            ${titleHtml}
+            ${detailsText ? `<div class="text-slate-600 dark:text-slate-300 truncate">${esc(detailsText)}</div>` : ""}
+            ${stateText ? `<div class="text-slate-500 dark:text-slate-400 truncate">${esc(stateText)}</div>` : ""}
+          </div>
+        </div>
+        ${timingHtml}
+      </div>`;
+  }
+
+  function setDiscordExtrasOpen(open) {
+    const card = document.getElementById("discord-presence-card");
+    const drawer = document.getElementById("discord-extras-drawer");
+    const toggle = document.getElementById("discord-extras-toggle");
+    if (drawer) {
+      drawer.classList.toggle("opacity-100", open);
+      drawer.classList.toggle("visible", open);
+      drawer.classList.toggle("pointer-events-auto", open);
+      drawer.classList.toggle("translate-y-0", open);
+      drawer.classList.toggle("opacity-0", !open);
+      drawer.classList.toggle("invisible", !open);
+      drawer.classList.toggle("pointer-events-none", !open);
+      drawer.classList.toggle("-translate-y-1", !open);
+    }
+    if (card && drawer) {
+      card.classList.toggle("rounded-b-none", open);
+      card.classList.toggle("border-b-purple-200/40", open);
+      card.classList.toggle("dark:border-b-violet-500/20", open);
+    }
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      const chev = toggle.querySelector("[data-chev]");
+      if (chev) chev.textContent = open ? "▲" : "▾";
+    }
   }
 
   function renderDiscordPresence() {
@@ -251,9 +417,12 @@
     const profileUrl = toHttps(hd?.profile?.discord) || `https://discord.com/users/${activeDiscordId}/`;
 
     if (lanyardNotMonitored) {
+      discordHasExtras = false;
+      discordCardPinned = false;
+      discordHovering = false;
       root.innerHTML = `
         <a href="https://discord.com/invite/lanyard" target="_blank" rel="noopener noreferrer"
-           class="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 font-mono text-xs text-amber-600 dark:text-amber-300 transition-colors">
+           class="flex items-center gap-2.5 w-full max-w-md px-4 py-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 font-mono text-xs text-amber-700 dark:text-amber-300 transition-colors">
           <span class="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0"></span>
           <span>Join discord.gg/lanyard to activate live Discord status ↗</span>
         </a>`;
@@ -261,10 +430,20 @@
     }
 
     if (!latestPresence) {
+      discordHasExtras = false;
       root.innerHTML = `
-        <div class="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-white/75 dark:bg-[#191132]/80 backdrop-blur-md shadow-sm font-mono text-xs text-slate-500 dark:text-violet-300/75">
-          <span class="h-2.5 w-2.5 rounded-full bg-slate-400 animate-pulse shrink-0"></span>
-          <span>CONNECTING TO DISCORD PRESENCE...</span>
+        <div class="w-full max-w-md rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#150e2b]/85 backdrop-blur-xl shadow-lg shadow-purple-950/15 p-4 space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full bg-purple-200/70 dark:bg-violet-500/20 animate-pulse shrink-0"></div>
+            <div class="space-y-1.5 flex-1 min-w-0">
+              <div class="h-3.5 w-24 rounded bg-purple-200/70 dark:bg-violet-500/20 animate-pulse"></div>
+              <div class="h-2.5 w-36 rounded bg-purple-200/60 dark:bg-violet-500/15 animate-pulse"></div>
+            </div>
+          </div>
+          <div class="rounded-xl border border-dashed border-purple-200/80 dark:border-violet-500/20 bg-purple-50/50 dark:bg-[#0e091d]/60 px-3.5 py-3 flex items-center gap-2.5 font-mono text-[11px] text-slate-500 dark:text-violet-300/75">
+            <span class="h-2 w-2 rounded-full bg-slate-400 animate-pulse shrink-0"></span>
+            <span>CONNECTING TO DISCORD PRESENCE...</span>
+          </div>
         </div>`;
       return;
     }
@@ -277,200 +456,124 @@
     const avatarUrl = getDiscordAvatarUrl(user);
     const { customStatus, items } = extractActivitiesList(latestPresence);
     const primary = items[0] || null;
+    const extras = items.slice(1);
     const now = Date.now();
 
-    let barLabel = meta.label;
-    let barSub = customStatus || "";
-    let barRight = "";
-    let barThumb = "";
-
-    if (primary) {
-      const verbShort = primary.isSpotify ? "Spotify" : primary.verb;
-      barLabel = `${verbShort.toUpperCase()} · ${primary.name}`;
-      if (primary.details) barSub = primary.details;
-      if (primary.largeImage) {
-        barThumb = `
-          <div class="relative w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-purple-200/70 dark:border-violet-500/30 bg-[#110b24]">
-            <img src="${esc(primary.largeImage)}" alt="" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'">
-          </div>`;
-      }
-      if (primary.end && primary.end > now) {
-        barRight = `<span data-dtime-end="${primary.end}" data-dtime-mode="compact-left" class="font-mono text-[10px] font-bold ${primary.labelColor} shrink-0">${formatRemainingShort(primary.end - now)}</span>`;
-      } else if (primary.start) {
-        barRight = `<span data-dtime-start="${primary.start}" data-dtime-mode="compact-elapsed" class="font-mono text-[10px] text-slate-400 shrink-0">${formatClock(now - primary.start)}</span>`;
-      }
+    discordHasExtras = extras.length > 0;
+    if (!discordHasExtras) {
+      discordCardPinned = false;
+      discordHovering = false;
     }
+    const drawerOpen = discordHasExtras && (discordCardPinned || discordHovering);
 
-    // Build detailed Discord-profile-style popout cards
-    let activitiesHtml = "";
-    if (items.length > 0) {
-      activitiesHtml = items.map((act) => {
-        const hasRange = act.start && act.end && act.end > act.start;
-        const pct = hasRange ? Math.max(0, Math.min(100, ((now - act.start) / (act.end - act.start)) * 100)) : 0;
-        const imgHtml = act.largeImage
-          ? `
-            <div class="relative w-14 h-14 shrink-0">
-              <img src="${esc(act.largeImage)}" alt="" title="${esc(act.largeText || act.name)}"
-                   class="w-14 h-14 rounded-xl object-cover border border-purple-200/60 dark:border-violet-500/30 bg-[#110b24]"
-                   onerror="this.parentElement.style.display='none'">
-              ${act.smallImage ? `<img src="${esc(act.smallImage)}" alt="" title="${esc(act.smallText || "")}" class="w-5 h-5 rounded-full object-cover absolute -bottom-1 -right-1 ring-2 ring-white dark:ring-[#150e2b] bg-[#110b24]" onerror="this.style.display='none'">` : ""}
-            </div>`
-          : "";
+    const avatarFallbackDiv = `<div class="${avatarUrl ? "hidden " : ""}w-11 h-11 rounded-full bg-[#5865F2] ring-2 ${meta.ring} flex items-center justify-center">${DISCORD_MARK_SVG}</div>`;
+    const avatarHtml = avatarUrl
+      ? `<img src="${esc(avatarUrl)}" alt="${esc(displayName)}" class="w-11 h-11 rounded-full object-cover ring-2 ${meta.ring}" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">${avatarFallbackDiv}`
+      : avatarFallbackDiv;
 
-        let timingHtml = "";
-        if (hasRange) {
-          timingHtml = `
-            <div class="pt-2 space-y-1">
-              <div class="h-1.5 w-full rounded-full bg-purple-200/80 dark:bg-white/10 overflow-hidden">
-                <div data-dprog-start="${act.start}" data-dprog-end="${act.end}" class="h-full rounded-full ${act.accent} transition-all duration-1000 linear" style="width:${pct.toFixed(1)}%"></div>
-              </div>
-              <div class="flex items-center justify-between font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                <span data-dtime-start="${act.start}" data-dtime-end="${act.end}" data-dtime-mode="elapsed-pair">${formatClock(Math.min(now - act.start, act.end - act.start))}</span>
-                <span data-dtime-end="${act.end}" data-dtime-mode="long-left" class="font-bold ${act.labelColor}">${formatRemainingLong(act.end - now)}</span>
-                <span>${formatClock(act.end - act.start)}</span>
-              </div>
-            </div>`;
-        } else if (act.start) {
-          timingHtml = `
-            <div class="pt-1.5 font-mono text-[10px] text-emerald-500 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-              <span>●</span>
-              <span data-dtime-start="${act.start}" data-dtime-mode="elapsed-text">${formatClock(now - act.start)} elapsed</span>
-            </div>`;
-        } else if (act.end && act.end > now) {
-          timingHtml = `
-            <div class="pt-1.5 font-mono text-[10px] font-bold ${act.labelColor}">
-              <span data-dtime-end="${act.end}" data-dtime-mode="long-left">${formatRemainingLong(act.end - now)}</span>
-            </div>`;
-        }
-
-        const titleHtml = act.trackUrl
-          ? `<a href="${esc(act.trackUrl)}" target="_blank" rel="noopener noreferrer" class="font-bold text-slate-900 dark:text-white hover:underline truncate block">${esc(act.name)}</a>`
-          : `<div class="font-bold text-slate-900 dark:text-white truncate">${esc(act.name)}</div>`;
-
-        return `
-          <div class="rounded-xl border border-purple-200/70 dark:border-violet-500/20 bg-purple-50/75 dark:bg-[#0e091d]/90 p-3 space-y-1.5">
-            <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider font-bold ${act.labelColor}">
-              <span>${esc(act.verb)}${act.isSpotify ? " Spotify" : ""}</span>
-              ${act.end && act.end > now ? `<span data-dtime-end="${act.end}" data-dtime-mode="compact-left" class="opacity-90">${formatRemainingShort(act.end - now)}</span>` : ""}
-            </div>
-            <div class="flex items-center gap-3">
-              ${imgHtml}
-              <div class="min-w-0 flex-1 text-xs leading-snug">
-                ${titleHtml}
-                ${act.details ? `<div class="text-slate-600 dark:text-slate-300 truncate">${esc(act.details)}</div>` : ""}
-                ${act.state ? `<div class="text-slate-400 truncate">${esc(act.state)}</div>` : ""}
-              </div>
-            </div>
-            ${timingHtml}
-          </div>`;
-      }).join("");
-    } else {
-      activitiesHtml = `
+    const primaryHtml = primary
+      ? renderActivityCard(primary, now)
+      : `
         <div class="rounded-xl border border-dashed border-purple-200/80 dark:border-violet-500/20 bg-purple-50/50 dark:bg-[#0e091d]/60 px-3.5 py-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
           ${statusKey === "offline" ? "Currently offline on Discord." : "Nothing active right now — just chilling online."}
         </div>`;
-    }
 
-    const avatarHtml = avatarUrl
-      ? `<img src="${esc(avatarUrl)}" alt="${esc(displayName)}" class="w-11 h-11 rounded-full object-cover ring-2 ${meta.ring}" onerror="this.style.display='none'">`
-      : `<div class="w-11 h-11 rounded-full bg-[#5865F2] flex items-center justify-center font-mono font-bold text-white text-sm">D</div>`;
+    const wsOpen = lanyardWs && lanyardWs.readyState === 1;
+    const footerRightHtml = discordHasExtras
+      ? `
+        <button type="button" id="discord-extras-toggle" aria-expanded="${drawerOpen ? "true" : "false"}"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-bold transition-colors">
+          <span>+${extras.length} more</span>
+          <span data-chev>${drawerOpen ? "▲" : "▾"}</span>
+        </button>`
+      : `<span>${items.length === 1 ? "1 active" : "Discord"}</span>`;
 
-    const popoutOpen = discordCardPinned || discordHovering;
-    const popoutStateClass = popoutOpen
-      ? "opacity-100 visible pointer-events-auto translate-y-0"
-      : "opacity-0 invisible pointer-events-none translate-y-1";
+    const extrasDrawerHtml = discordHasExtras
+      ? `
+        <div id="discord-extras-drawer"
+             class="absolute left-0 right-0 top-full -mt-px z-50 rounded-b-2xl border border-t-0 border-purple-300/80 dark:border-violet-500/35 bg-white/95 dark:bg-[#150e2b]/95 backdrop-blur-xl shadow-2xl shadow-purple-950/40 px-4 pb-4 pt-2.5 space-y-2 transition-all duration-200 ${drawerOpen ? "opacity-100 visible pointer-events-auto translate-y-0" : "opacity-0 invisible pointer-events-none -translate-y-1"}">
+          <div class="border-t border-purple-200/60 dark:border-violet-500/15 pt-2.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-slate-400">
+            <span>Also active</span>
+            <span>${extras.length} more</span>
+          </div>
+          <div class="max-h-[320px] overflow-y-auto space-y-2 pr-0.5">
+            ${extras.map((act) => renderActivityCard(act, now)).join("")}
+          </div>
+        </div>`
+      : "";
 
     root.innerHTML = `
-      <div id="discord-presence-wrap" class="relative inline-block w-full max-w-md">
-        <button type="button" id="discord-presence-trigger"
-                class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 hover:border-[#5865F2]/60 backdrop-blur-md shadow-sm transition-all duration-200 text-left">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="relative shrink-0">
-              ${barThumb || `<div class="w-8 h-8 rounded-lg bg-[#5865F2]/15 border border-[#5865F2]/30 flex items-center justify-center"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="w-4 h-4 text-[#5865F2]"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></div>`}
-              <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ${meta.dot} ring-2 ring-white dark:ring-[#191132]"></span>
-            </div>
-            <div class="min-w-0">
-              <div class="font-mono text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate">${esc(barLabel)}</div>
-              <div class="font-mono text-[10px] text-slate-500 dark:text-violet-300/70 truncate">${esc(barSub || (primary ? "Hover or tap for live details" : "Discord Live Presence"))}</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            ${barRight}
-            <span class="font-mono text-[10px] text-slate-400">${discordCardPinned ? "▲" : "▾"}</span>
-          </div>
-        </button>
-
-        <!-- Hover / Tap Popout Profile Card (with invisible top padding bridge) -->
-        <div id="discord-presence-popout"
-             class="absolute left-0 top-full pt-2.5 w-full sm:w-[340px] z-50 transition-all duration-200 ${popoutStateClass}">
-          <div class="rounded-2xl border border-purple-300/80 dark:border-violet-500/35 bg-white/95 dark:bg-[#150e2b]/95 backdrop-blur-xl shadow-2xl shadow-purple-950/35 p-4 space-y-3">
-            <!-- Profile Header -->
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="relative shrink-0">
-                  ${avatarHtml}
-                  <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ${meta.dot} ring-2 ring-white dark:ring-[#150e2b]"></span>
-                </div>
-                <div class="min-w-0">
-                  <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${esc(displayName)}</div>
-                  <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(handle)} · <span class="${meta.text} font-semibold">${esc(meta.label)}</span></div>
-                </div>
+      <div id="discord-presence-wrap" class="relative w-full max-w-md">
+        <div id="discord-presence-card"
+             class="rounded-2xl ${drawerOpen ? "rounded-b-none border-b-purple-200/40 dark:border-b-violet-500/20" : ""} border border-purple-200/85 dark:border-violet-500/30 ${meta.hoverBorder} bg-white/85 dark:bg-[#150e2b]/90 backdrop-blur-xl shadow-lg shadow-purple-950/20 p-4 space-y-3 transition-all duration-200">
+          <!-- Profile Header -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="relative shrink-0">
+                ${avatarHtml}
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ${meta.dot} ring-2 ring-white dark:ring-[#150e2b]"></span>
               </div>
-              <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer"
-                 class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#5865F2]/15 border border-[#5865F2]/35 text-[#5865F2] dark:text-indigo-300 hover:bg-[#5865F2]/25 shrink-0 transition-colors">
-                PROFILE ↗
-              </a>
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${esc(displayName)}</div>
+                <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(handle)}${handle ? " · " : ""}<span class="${meta.text} font-semibold">${esc(meta.label)}</span></div>
+              </div>
             </div>
+            <a href="${esc(profileUrl)}" target="_blank" rel="noopener noreferrer"
+               class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#5865F2]/15 border border-[#5865F2]/35 text-[#5865F2] dark:text-indigo-300 hover:bg-[#5865F2]/25 shrink-0 transition-colors">
+              PROFILE ↗
+            </a>
+          </div>
 
-            ${customStatus ? `<div class="rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200/70 dark:border-violet-500/20 px-3 py-1.5 font-mono text-[11px] text-slate-700 dark:text-violet-200">“${esc(customStatus)}”</div>` : ""}
+          ${customStatus ? `<div class="rounded-lg bg-purple-50 dark:bg-[#0e091d] border border-purple-200/70 dark:border-violet-500/20 px-3 py-1.5 font-mono text-[11px] text-slate-700 dark:text-violet-200">“${esc(customStatus)}”</div>` : ""}
 
-            <!-- Live Activities -->
-            <div class="space-y-2">
-              ${activitiesHtml}
-            </div>
+          <!-- Primary Live Activity -->
+          ${primaryHtml}
 
-            <div class="flex items-center justify-between pt-1 border-t border-purple-200/60 dark:border-violet-500/15 font-mono text-[9px] text-slate-400 uppercase tracking-wider">
-              <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${lanyardWs && lanyardWs.readyState === 1 ? "bg-emerald-400" : "bg-amber-400"}"></span>${lanyardWs && lanyardWs.readyState === 1 ? "Live via Lanyard WS" : "Synced via Lanyard REST"}</span>
-              <span>${items.length > 0 ? `${items.length} active` : "Discord"}</span>
-            </div>
+          <!-- Footer -->
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-purple-200/60 dark:border-violet-500/15 font-mono text-[9px] text-slate-400 uppercase tracking-wider">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full ${wsOpen ? "bg-emerald-400" : "bg-amber-400"}"></span>
+              ${wsOpen ? "Live via Lanyard WS" : "Synced via Lanyard REST"}
+            </span>
+            ${footerRightHtml}
           </div>
         </div>
+
+        ${extrasDrawerHtml}
       </div>
     `;
 
-    // Bind hover + click safely so moving cursor into popout never closes it
+    // Bind hover + tap/pin only when extra activities exist
     const wrap = document.getElementById("discord-presence-wrap");
-    const trigger = document.getElementById("discord-presence-trigger");
-    const popout = document.getElementById("discord-presence-popout");
-    if (wrap && popout && trigger) {
-      const showPop = () => {
+    const toggle = document.getElementById("discord-extras-toggle");
+    if (wrap && discordHasExtras) {
+      const showExtras = () => {
         if (discordHoverTimer) { clearTimeout(discordHoverTimer); discordHoverTimer = null; }
         discordHovering = true;
-        popout.classList.remove("opacity-0", "invisible", "pointer-events-none", "translate-y-1");
-        popout.classList.add("opacity-100", "visible", "pointer-events-auto", "translate-y-0");
+        setDiscordExtrasOpen(true);
       };
-      const hidePop = () => {
+      const hideExtras = () => {
         if (discordCardPinned) return;
         discordHoverTimer = setTimeout(() => {
           discordHovering = false;
-          popout.classList.add("opacity-0", "invisible", "pointer-events-none", "translate-y-1");
-          popout.classList.remove("opacity-100", "visible", "pointer-events-auto", "translate-y-0");
-        }, 120);
+          setDiscordExtrasOpen(false);
+        }, 140);
       };
-      wrap.addEventListener("mouseenter", showPop);
-      wrap.addEventListener("mouseleave", hidePop);
-      trigger.addEventListener("click", (e) => {
-        e.stopPropagation();
-        discordCardPinned = !discordCardPinned;
-        if (discordCardPinned) {
-          showPop();
-        } else {
-          discordHovering = false;
-          hidePop();
-        }
-        const chev = trigger.querySelector("div:last-child span:last-child");
-        if (chev) chev.textContent = discordCardPinned ? "▲" : "▾";
-      });
+      wrap.addEventListener("mouseenter", showExtras);
+      wrap.addEventListener("mouseleave", hideExtras);
+      if (toggle) {
+        toggle.addEventListener("click", (e) => {
+          e.stopPropagation();
+          discordCardPinned = !discordCardPinned;
+          if (discordCardPinned) {
+            showExtras();
+          } else {
+            if (discordHoverTimer) { clearTimeout(discordHoverTimer); discordHoverTimer = null; }
+            discordHovering = false;
+            setDiscordExtrasOpen(false);
+          }
+        });
+      }
     }
   }
 
@@ -587,15 +690,12 @@
   };
 
   document.addEventListener("pointermove", (e) => {
-    if (!discordHovering || discordCardPinned) return;
+    if (!discordHasExtras || !discordHovering || discordCardPinned) return;
     const wrap = document.getElementById("discord-presence-wrap");
-    const popout = document.getElementById("discord-presence-popout");
     if (!wrap || !wrap.contains(e.target)) {
+      if (discordHoverTimer) { clearTimeout(discordHoverTimer); discordHoverTimer = null; }
       discordHovering = false;
-      if (popout) {
-        popout.classList.add("opacity-0", "invisible", "pointer-events-none", "translate-y-1");
-        popout.classList.remove("opacity-100", "visible", "pointer-events-auto", "translate-y-0");
-      }
+      setDiscordExtrasOpen(false);
     }
   });
   document.addEventListener("click", (e) => {
@@ -605,7 +705,7 @@
       if (discordHoverTimer) { clearTimeout(discordHoverTimer); discordHoverTimer = null; }
       discordCardPinned = false;
       discordHovering = false;
-      renderDiscordPresence();
+      setDiscordExtrasOpen(false);
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -613,13 +713,7 @@
       if (discordHoverTimer) { clearTimeout(discordHoverTimer); discordHoverTimer = null; }
       discordCardPinned = false;
       discordHovering = false;
-      const popout = document.getElementById("discord-presence-popout");
-      if (popout) {
-        popout.classList.add("opacity-0", "invisible", "pointer-events-none", "translate-y-1");
-        popout.classList.remove("opacity-100", "visible", "pointer-events-auto", "translate-y-0");
-      }
-      const chev = document.querySelector("#discord-presence-trigger div:last-child span:last-child");
-      if (chev) chev.textContent = "▾";
+      setDiscordExtrasOpen(false);
     }
   });
 

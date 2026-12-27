@@ -31,7 +31,7 @@
     "STEAM_ID_64": "76561199036391901"
   },
   "triggers": {
-    "crons": ["*/15 * * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "observability": {
     "enabled": true

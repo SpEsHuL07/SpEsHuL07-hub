@@ -1,65 +1,85 @@
-# SpEsHuL07 Hub
+# SpEsHuL07 Hub (v4.4)
 
-Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuring console boot & CFW guides, a physical game vault, live CS2 & Leetify telemetry, Premier rating history, and a PIN-protected Admin Console synced to GitHub via **Cloudflare Workers**, **Static Assets**, **Workers KV**, and **Cron Triggers**.
+Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuring console boot & CFW guides, a physical game vault, live CS2 & Leetify telemetry, **archived Premier, FACEIT, and general match histories**, **change-gated Workers KV syncing**, and a PIN-protected Admin Console synced to GitHub via **Cloudflare Workers**, **Static Assets**, **Workers KV**, and **Cron Triggers**.
 
 ## Project Structure
 
 ### Root
-- `wrangler.jsonc` — Cloudflare Worker configuration (`ASSETS`, `PREMIER_KV`, `AUTH_RATE_LIMITER`, plain `vars`, Workers Cache, observability, and 15-minute cron trigger)
+- `wrangler.jsonc` — Cloudflare Worker configuration (`ASSETS`, `PREMIER_KV`, `AUTH_RATE_LIMITER`, plain `vars`, Workers Cache, observability, and 5-minute cron trigger)
 - `.gitignore` — Prevents local secrets (such as `.dev.vars` or `.env`) from being committed
 
 ### Worker Backend (`src/`)
-- `src/index.js` — Unified zero-dependency Cloudflare Worker replacing all legacy serverless functions:
-  - Routes `/api/*` endpoints directly
-  - Serves static assets from `./public` via `env.ASSETS`
-  - Persists Premier rating & match history in `env.PREMIER_KV`
-  - Runs the 15-minute scheduled `poll-premier` job via `scheduled()`
-  - Enforces rate limiting on sensitive endpoints via `env.AUTH_RATE_LIMITER`
+- `src/index.js` — Unified zero-dependency Cloudflare Worker:
+  - Routes `/api/*` endpoints directly and serves static assets from `./public` via `env.ASSETS`
+  - Persists Premier rating snapshots, FACEIT match/Elo history, and unified CS2 match history in `env.PREMIER_KV` using **change-gated writes** (only writes keys whose contents changed, plus a ~15-minute `latest` heartbeat)
+  - Runs the 5-minute scheduled `poll-premier` job via `scheduled()` (polls Leetify every 5 minutes; polls FACEIT every 15 minutes at `:00`, `:15`, `:30`, `:45` UTC)
+  - Falls back to KV archives gracefully if Leetify or FACEIT APIs are temporarily unavailable
+  - Enforces rate limiting via `env.AUTH_RATE_LIMITER` on `/api/github-sync`, `/api/premier-refresh`, and `/api/faceit?refresh=1`
 
 ### Static Site (`public/`)
-- `public/index.html` — SpEsHuL07 Hub UI, console guides, physical game vault, CS2 match history & telemetry dashboard, and Admin Console
+- `public/index.html` — SpEsHuL07 Hub UI, console guides, physical game vault, CS2 match archive & FACEIT Elo dashboard, cache-bypassing `↻ REFRESH` button with status feedback, and Admin Console
 - `public/hub-data.json` — Site data file storing profile info, status, and vault/guide data (updated via `/api/github-sync` so changes apply for all visitors)
-- `public/js/premier-tracker.js` — Premier rating history and telemetry widgets
+- `public/js/premier-tracker.js` — Premier rating history panel, 60-point sparkline, delta map (`limit=250`), and instant hydration hook (`window.applyPremierHistoryData`)
+- `public/js/hub-extras.js` — Discord/Lanyard presence drawer, TVMaze integration, and Discord game icon resolution
 
 ## API Endpoints & Scheduled Jobs
 
 | Endpoint / Trigger | Method | Cache / Protection | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/faceit` | `GET` | Edge cached (`max-age=120`) | Returns live FACEIT Data API v4 & Leetify telemetry |
-| `/api/discord-app-icon` | `GET` / `HEAD` | Edge cached (`max-age=86400` on hit) | Redirects to Discord app icons for detected games via `/applications/{id}/rpc` and KV-cached detectable catalog fallback |
-| `/api/premier-history` | `GET` | Edge cached (`max-age=60`) | Reads persisted Premier rating & match history from Workers KV (`PREMIER_KV`) |
-| `/api/premier-refresh` | `POST` | `no-store`, `x-refresh-token`, rate limited | Triggers an on-demand Leetify telemetry refresh and updates KV |
+| `/api/faceit` | `GET` | Edge cached (`max-age=120`, `stale-while-revalidate=120`); `max-age=30` when serving archive fallback | Returns live FACEIT Data API v4 & Leetify telemetry merged with KV archives, plus `premierHistory` and `syncMeta` (performs change-gated KV writes) |
+| `/api/faceit?refresh=1` | `GET` | `no-store`, rate limited (`AUTH_RATE_LIMITER`) | Bypasses edge cache for the UI `↻ REFRESH` button, fetches live upstream data, updates KV only if changed, and returns `syncMeta.kvWrites` |
+| `/api/premier-history` | `GET` | Edge cached (`max-age=60`, `stale-while-revalidate=120`); `?refresh=1` uses `no-store` | Reads persisted Premier rating & match history (`?limit=1..500`, default `100`) from `PREMIER_KV` |
+| `/api/faceit-history` | `GET` | Edge cached (`max-age=60`, `stale-while-revalidate=120`); `?refresh=1` uses `no-store` | Reads archived FACEIT level, Elo, and up to 300 matches (`?limit=1..300`, default `100`) from `PREMIER_KV` |
+| `/api/match-history` | `GET` | Edge cached (`max-age=60`, `stale-while-revalidate=120`); `?refresh=1` uses `no-store` | Reads unified cross-mode CS2 match archive (supports `?mode=all|premier|faceit|comp|wingman` and `?limit=1..250`, default `250`) |
+| `/api/premier-refresh` | `POST` | `no-store`, `x-refresh-token`, rate limited | Forces an immediate Leetify Premier telemetry poll (including `latest` heartbeat write) and updates `PREMIER_KV` |
 | `/api/github-sync` | `GET` / `POST` | `no-store`, `x-admin-pin`, rate limited | Verifies `ADMIN_PIN` and commits `public/hub-data.json` updates via the GitHub Contents API |
-| `poll-premier` | Cron (`*/15 * * * *`) | Internal Worker trigger | Polls Leetify automatically every 15 minutes and persists snapshots in `PREMIER_KV` |
+| `/api/discord-app-icon` | `GET` / `HEAD` | Edge cached (`max-age=86400` on hit) | Redirects to Discord app icons via `/applications/{id}/rpc` and KV-cached detectable catalog fallback |
+| `poll-premier` | Cron (`*/5 * * * *`) | Internal Worker trigger | Polls Leetify every 5 minutes and FACEIT every 15 minutes; persists change-gated snapshots into `PREMIER_KV` |
+
+## Workers KV Storage Layout (`env.PREMIER_KV`)
+
+No new KV namespaces or bindings are needed — v4.4 reuses your existing `PREMIER_KV` (`cs2-premier-history`) namespace:
+
+| KV Key | Cap | Contents | Write Trigger |
+| :--- | :--- | :--- | :--- |
+| `latest` | 1 object | Current Premier rating, peak/low, `rankStatus`, `lastPolledAt` | Rating/match/status change, or ~15-min heartbeat elapsed (`>= 14 min` threshold) |
+| `history` | 500 entries | Premier rating snapshots & self-healed match links | New rating snapshot, match attribution, or backfill |
+| `faceit_history` | 300 matches | `{ version, level, elo, profileUrl, lastSyncedAt, matches }` | New `matchId`, filled missing field, recomputed `eloDelta`, or `level`/`elo` change |
+| `match_history` | 250 matches | `{ version, lastSyncedAt, matches }` across Premier, FACEIT, Comp, Wingman (`dbg` stripped before storage) | New match, enriched Leetify/FACEIT stats, or `hasBannedPlayer` flip |
+| `discord_detectable_icons_v1` | 1 object (7d TTL) | Compacted Discord detectable app icon catalog | Cache refresh every 7 days |
+
+*Note:* On an idle day with no matches played, change-gating keeps KV writes near **96/day** (`latest` heartbeat only; 0 writes to `history`, `faceit_history`, and `match_history`), well under Cloudflare Workers KV's **1,000 writes/day** free tier.
 
 ## Bindings, Variables & Secrets
+
+*(Unchanged from v4.3 — no new variables or secrets required.)*
 
 ### Plain Variables (defined in `wrangler.jsonc` → `vars`)
 | Variable | Value / Description |
 | :--- | :--- |
 | `FACEIT_NICKNAME` | Public FACEIT handle (`SpEsHuL07`) |
 | `STEAM_ID_64` | Public Steam64 identifier (`76561199036391901`) |
-| `PREMIER_RATING` *(optional)* | Manual fallback Premier rating used only if live APIs are offline (not set by default) |
+| `PREMIER_RATING` *(optional)* | Manual fallback Premier rating used only if live APIs & KV archives are unavailable (not set by default) |
 
-### Worker Secrets (set in Cloudflare Dashboard → Settings → Variables and Secrets)
+### Worker Secrets (Cloudflare Dashboard → Settings → Variables and Secrets)
 | Secret | Requirement | Description |
 | :--- | :--- | :--- |
 | `FACEIT_API_KEY` | Required | FACEIT Data API v4 server-side key |
 | `LEETIFY_API_KEY` | Required | Leetify Public API v3 key for Premier & match telemetry |
 | `ADMIN_PIN` | Required | Server-side Admin Console PIN protecting `/api/github-sync` |
-| `ADMIN_REFRESH_TOKEN` | Required for manual refresh | Secret passphrase protecting `POST /api/premier-refresh` (`x-refresh-token` header) |
+| `ADMIN_REFRESH_TOKEN` | Required for `POST /api/premier-refresh` | Secret passphrase protecting `POST /api/premier-refresh` (`x-refresh-token` header) |
 | `GITHUB_TOKEN` | Required for sync | Fine-grained GitHub PAT with **Contents: Read and write** permission for `SpEsHuL07/SpEsHuL07-hub` |
 
 *(Optional overrides if you ever change the repo target: `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `GITHUB_PATH` — defaults are baked into `src/index.js`.)*
 
 ### Cloudflare Bindings (defined in `wrangler.jsonc`)
 - **`ASSETS`** — Serves `./public` static files
-- **`PREMIER_KV`** — Workers KV namespace (`cs2-premier-history`) storing `latest` and `history`
-- **`AUTH_RATE_LIMITER`** — Rate limiting binding (10 requests / 60s per IP on `/api/github-sync` and `/api/premier-refresh`)
-- **Workers Cache** — Enabled (`"cache": { "enabled": true }`) to serve `/api/faceit` and `/api/premier-history` from the edge
+- **`PREMIER_KV`** — Workers KV namespace (`cs2-premier-history`) storing `latest`, `history`, `faceit_history`, `match_history`, and `discord_detectable_icons_v1`
+- **`AUTH_RATE_LIMITER`** — Rate limiting binding (10 requests / 60s per IP on `/api/github-sync`, `/api/premier-refresh`, and `/api/faceit?refresh=1`)
+- **Workers Cache** — Enabled (`"cache": { "enabled": true }`) to serve `/api/faceit`, `/api/premier-history`, `/api/faceit-history`, and `/api/match-history` from the edge
 - **Web Analytics** — Enabled via Cloudflare's automatic script injection for `speshul07.win`
 
-## Local Testing
+## Local Testing & Verification
 
 1. Create a `.dev.vars` file in the repo root (excluded by `.gitignore`) with your local secrets:
    ```ini
@@ -69,27 +89,32 @@ Personal gaming portal based in Luxembourg (`https://speshul07.win`) — featuri
    ADMIN_REFRESH_TOKEN=your_random_token
    GITHUB_TOKEN=your_github_pat
    ```
-2. Run a dry-run build or start the local dev server with Wrangler:
+2. Run a dry-run bundle check and start the local dev server:
    ```bash
    npx wrangler deploy --dry-run
    npx wrangler dev
    ```
-3. Verify the local endpoints at `http://localhost:8787/api/faceit` and `http://localhost:8787/api/premier-history`, then open `http://localhost:8787`.
+3. Verify the endpoints and change-gated KV syncing locally:
+   - Hit `http://localhost:8787/api/faceit?refresh=1` once → confirm `syncMeta.kvWrites > 0` on first seed and check `syncMeta.archivedFaceitCount` / `syncMeta.archivedMatchCount`.
+   - Hit `http://localhost:8787/api/faceit?refresh=1` a second time immediately → confirm `syncMeta.kvWrites: 0` (change-gating active).
+   - Check `http://localhost:8787/api/faceit-history`, `http://localhost:8787/api/match-history?mode=all`, and `http://localhost:8787/api/premier-history?limit=250` → confirm populated archives with no duplicate FACEIT matches.
+   - Open `http://localhost:8787` and click `↻ REFRESH` inside CS2 Command → confirm button cycles `↻ SYNCING...` → `✓ UPDATED` or `✓ SYNCED`.
 
 ## Deployment (GitHub → Cloudflare Workers)
 
 Pushing to the `main` branch automatically triggers a Cloudflare Workers build and deploy via `npx wrangler deploy`.
 
 1. **Custom Domain:** `speshul07.win` is attached under **Worker → Settings → Domains & Routes**.
-2. **Manual Premier Snapshot:** To force an immediate Premier rating poll instead of waiting for the 15-minute cron:
+2. **Manual Premier Snapshot (CLI):** To force an immediate Premier poll and heartbeat write via secret token:
    ```powershell
    Invoke-RestMethod -Method Post -Uri "https://speshul07.win/api/premier-refresh" -Headers @{ "x-refresh-token" = "YOUR_ADMIN_REFRESH_TOKEN" }
    ```
-3. **Logs & Observability:** View live Worker logs and scheduled `poll-premier` runs under **Workers & Pages → `speshul07-hub` → Observability / Logs**.
+3. **Logs & Observability:** View live Worker logs and scheduled `poll-premier` runs (including `polledFaceit` and `kvWrites`) under **Workers & Pages → `speshul07-hub` → Observability / Logs**.
 
 ## Troubleshooting
 
 - **GitHub sync fails with HTTP `401` / `403`:** Verify `ADMIN_PIN` matches your Worker Secret, confirm `GITHUB_TOKEN` has **Contents: Read and write** permission for this repository, and check you haven't hit the rate limit (10 attempts/minute).
+- **UI shows `⚠ ARCHIVE` or `KV ARCHIVE (LEETIFY OFFLINE)`:** One or both upstream APIs timed out or returned an error; the Worker is intentionally serving your last archived snapshot from `PREMIER_KV` until upstream recovers.
+- **Refresh button shows `WAIT 60S` (HTTP `429`):** Wait 60 seconds before clicking `↻ REFRESH` again (or retrying `/api/github-sync` / `/api/premier-refresh`).
 - **Plain variables disappear after deploy:** Always keep non-secret variables (`FACEIT_NICKNAME`, `STEAM_ID_64`) inside `"vars"` in `wrangler.jsonc` so Wrangler stays in sync across deployments.
-- **API responses look stale for a moment:** `/api/faceit` (120s) and `/api/premier-history` (60s) are cached at the edge by Workers Cache.
-- **Rate limit returns `429`:** Wait 60 seconds before retrying `/api/github-sync` or `/api/premier-refresh`.
+- **API responses look stale for a moment:** Un-busted requests are cached at the edge (`/api/faceit`: 120s; history endpoints: 60s). Use `↻ REFRESH` or append `?refresh=1` to bypass the cache.

@@ -4,7 +4,8 @@
  * and exposes window.getPremierDeltaForMatch(matchId) for Recent Matches.
  */
 (() => {
-  const ENDPOINT = "/api/premier-history?limit=60";
+  const ENDPOINT = "/api/premier-history?limit=250";
+  const SPARKLINE_MAX_POINTS = 60;
   const CONTAINER_ID = "premier-history-panel";
   const INITIAL_VISIBLE_ROWS = 5;
   const matchDeltaMap = new Map();
@@ -77,9 +78,10 @@
   }
 
   function buildSparklineSvg(history, accentColor) {
-    const valid = Array.isArray(history)
+    const allValid = Array.isArray(history)
       ? history.filter((p) => p && typeof p.rating === "number" && Number.isFinite(p.rating))
       : [];
+    const valid = allValid.slice(-SPARKLINE_MAX_POINTS);
     if (valid.length < 2) {
       return `
         <div class="h-[92px] flex items-center justify-center rounded-xl border border-dashed border-purple-300/60 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/70 font-mono text-[11px] text-slate-400 text-center px-3">
@@ -143,7 +145,7 @@
       container.innerHTML = `
         <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-2 shadow-sm shadow-purple-950/10">
           <div class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</div>
-          <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">No snapshots saved yet. Trigger <code class="text-violet-400">/api/premier-refresh</code> once (or wait up to 15 min for the scheduled cron) to log your baseline rating.</p>
+          <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">No snapshots saved yet. Click <span class="text-violet-400 font-bold">↻ REFRESH</span> (or wait up to 5 min for the scheduled cron) to log your baseline rating.</p>
         </div>`;
       return;
     }
@@ -156,7 +158,7 @@
     const statusBadge =
       data.rankStatus === "unranked_or_expired"
         ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Expired</span>`
-        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase font-bold shrink-0">Live • 15m</span>`;
+        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase font-bold shrink-0">Live • 5m</span>`;
 
     const hiddenCount = Math.max(0, allChanges.length - INITIAL_VISIBLE_ROWS);
     const visibleChanges = premierExpanded ? allChanges : allChanges.slice(0, INITIAL_VISIBLE_ROWS);
@@ -246,28 +248,41 @@
     }
   };
 
-  async function loadPremierHistory() {
+  function applyPremierHistoryData(data) {
     const container = document.getElementById(CONTAINER_ID);
     if (!container) return;
-    try {
-      const res = await fetch(ENDPOINT, { headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      lastPremierData = data;
+    lastPremierData = data;
 
-      matchDeltaMap.clear();
-      if (Array.isArray(data?.history)) {
-        for (const entry of data.history) {
-          if (entry?.matchId) {
-            matchDeltaMap.set(String(entry.matchId), entry);
-          }
+    matchDeltaMap.clear();
+    if (Array.isArray(data?.history)) {
+      for (const entry of data.history) {
+        if (entry?.matchId) {
+          matchDeltaMap.set(String(entry.matchId), entry);
         }
       }
+    }
 
-      renderPanel(container, data);
-      if (typeof window.renderCS2Matches === "function") {
-        window.renderCS2Matches();
-      }
+    renderPanel(container, data);
+    if (typeof window.renderCS2Matches === "function") {
+      window.renderCS2Matches();
+    }
+  }
+
+  async function loadPremierHistory(bypassCache = false) {
+    const container = document.getElementById(CONTAINER_ID);
+    if (!container) return;
+    const isBypass = bypassCache === true;
+    try {
+      const url = isBypass
+        ? `${ENDPOINT}&refresh=1&_=${Date.now()}`
+        : ENDPOINT;
+      const res = await fetch(url, {
+        headers: { Accept: "application/json" },
+        cache: isBypass ? "no-store" : "default",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      applyPremierHistoryData(data);
     } catch (err) {
       container.innerHTML = `
         <div class="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 font-mono text-xs text-rose-400">
@@ -276,10 +291,11 @@
     }
   }
 
+  window.applyPremierHistoryData = applyPremierHistoryData;
   window.loadPremierHistory = loadPremierHistory;
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadPremierHistory);
+    document.addEventListener("DOMContentLoaded", () => loadPremierHistory(false));
   } else {
-    loadPremierHistory();
+    loadPremierHistory(false);
   }
 })();

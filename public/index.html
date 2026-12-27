@@ -862,7 +862,10 @@
           <!-- Recent Matches Feed -->
           <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-6 sm:p-7 space-y-5 shadow-sm shadow-purple-950/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-emerald-500">// Recent Matches</h2>
+              <div class="flex items-center gap-2">
+                <h2 class="font-mono text-xs font-bold uppercase tracking-widest text-emerald-500">// Recent Matches</h2>
+                <span id="cs2-matches-count" class="hidden font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 font-bold"></span>
+              </div>
               <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold">
                 <button onclick="setCS2MatchFilter('all')" id="cs2-mfilter-all" class="cs2-mfilter px-2.5 py-1 rounded bg-sky-500/20 text-sky-500 border border-sky-500/40">ALL</button>
                 <button onclick="setCS2MatchFilter('premier')" id="cs2-mfilter-premier" class="cs2-mfilter px-2.5 py-1 rounded border border-slate-300 dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white">PREMIER</button>
@@ -1443,9 +1446,10 @@
     let cs2MatchesExpanded = false;
 
     let cachedFaceitMatches = [];
-    let cachedFaceitMeta = { level: null, elo: null, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
+    let cachedFaceitMeta = { level: null, elo: null, fromArchive: false, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
     const ELO_HISTORY_INITIAL_LIMIT = 5;
     let faceitLogExpanded = false;
+    let cs2RefreshResetTimer = null;
 
     function renderCS2ConfigVault() {
       const chEl = document.getElementById('cfg-crosshair-display');
@@ -1721,6 +1725,16 @@
       const toggleBtn = document.getElementById('cs2-matches-toggle-btn');
       if (!container) return;
 
+      const countEl = document.getElementById('cs2-matches-count');
+      if (countEl) {
+        if (cachedLeetifyMatches.length > 0) {
+          countEl.classList.remove('hidden');
+          countEl.innerText = `${cachedLeetifyMatches.length} ARCHIVED`;
+        } else {
+          countEl.classList.add('hidden');
+        }
+      }
+
       const filtered = cachedLeetifyMatches.filter(m => {
         if (currentCS2MatchFilter === 'all') return true;
         const mode = inferMatchMode(m);
@@ -1828,6 +1842,8 @@
 
         const href = m.id
           ? `https://leetify.com/app/match-details/${encodeURIComponent(m.id)}/overview`
+          : m.faceitMatchId
+          ? `https://www.faceit.com/en/cs2/room/${encodeURIComponent(m.faceitMatchId)}`
           : 'https://leetify.com/app/profile/76561199036391901';
 
         const row = document.createElement('a');
@@ -2154,13 +2170,16 @@
 
       const lastDelta = formatSignedDelta(withComputedDelta[0]?._delta ?? null);
       const net5Delta = formatSignedDelta(fiveGameNetDelta);
-      const lvlBadge = cachedFaceitMeta.level
+      const lvlBadge = cachedFaceitMeta.fromArchive
+        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Archive${cachedFaceitMeta.level ? ` • L${escapeHtml(cachedFaceitMeta.level)}` : ''}</span>`
+        : cachedFaceitMeta.level
         ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">LVL ${escapeHtml(cachedFaceitMeta.level)}</span>`
         : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">Live • API</span>`;
 
       const chartPoints = [...withComputedDelta]
         .filter(r => typeof r.elo === 'number' && Number.isFinite(r.elo))
         .reverse()
+        .slice(-60)
         .map(r => ({ elo: r.elo, delta: r._delta, map: r.map }));
 
       const hiddenCount = Math.max(0, withComputedDelta.length - ELO_HISTORY_INITIAL_LIMIT);
@@ -2247,35 +2266,73 @@
         </div>`;
     }
 
-    async function loadCS2Ratings(manualRefresh = false) {
-      const refreshBtn = document.getElementById('cs2-refresh-btn');
-      if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ SYNCING...';
+    function flashCS2RefreshButton(label, extraClasses = '') {
+      const btn = document.getElementById('cs2-refresh-btn');
+      if (!btn) return;
+      if (cs2RefreshResetTimer) clearTimeout(cs2RefreshResetTimer);
+      btn.disabled = false;
+      btn.innerText = label;
+      btn.className = `px-3 py-1.5 rounded-lg border font-bold transition-colors duration-300 ${
+        extraClasses || 'border-purple-200 dark:border-violet-500/30 bg-white/80 dark:bg-[#191132]/85 hover:border-violet-400'
+      }`;
+      cs2RefreshResetTimer = setTimeout(() => {
+        btn.innerText = '↻ REFRESH';
+        btn.className = 'px-3 py-1.5 rounded-lg border border-purple-200 dark:border-violet-500/30 bg-white/80 dark:bg-[#191132]/85 hover:border-violet-400 font-bold transition-colors duration-300';
+      }, 2200);
+    }
 
-      if (DEFAULT_PREMIER_RATING) {
+    async function loadCS2Ratings(manualRefresh = false) {
+      const isManual = manualRefresh === true;
+      const refreshBtn = document.getElementById('cs2-refresh-btn');
+      if (isManual && refreshBtn) {
+        if (cs2RefreshResetTimer) clearTimeout(cs2RefreshResetTimer);
+        refreshBtn.disabled = true;
+        refreshBtn.innerText = '↻ SYNCING...';
+        refreshBtn.className = 'px-3 py-1.5 rounded-lg border border-violet-400/50 bg-violet-500/10 text-violet-400 font-bold opacity-80 cursor-wait transition-colors duration-300';
+      }
+
+      if (DEFAULT_PREMIER_RATING && !cachedLeetifyMatches.length) {
         applyPremierBadge(DEFAULT_PREMIER_RATING);
       }
+
       try {
         if (window.location.protocol === 'file:') {
           console.info('[SpEsHuL07 Hub] Opened via file:// — run npx wrangler dev for full FACEIT + Leetify telemetry.');
         }
-        const res = await fetch('/api/faceit');
+
+        const apiUrl = isManual
+          ? `/api/faceit?refresh=1&_=${Date.now()}`
+          : '/api/faceit';
+        const res = await fetch(apiUrl, { cache: isManual ? 'no-store' : 'default' });
+
+        if (res.status === 429) {
+          if (isManual) {
+            flashCS2RefreshButton('WAIT 60S', 'border-amber-500/40 bg-amber-500/15 text-amber-400');
+          }
+          return;
+        }
         if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+
         const data = await res.json();
         if (data.error && !data.level && !data.elo && !data.premierRating && !data.leetify) {
           throw new Error(data.error);
         }
+
+        const meta = data.syncMeta || null;
         cachedFaceitMeta = {
           level: data.level ?? null,
           elo: typeof data.elo === 'number' ? data.elo : null,
+          fromArchive: Boolean(meta?.faceitFromArchive),
           profileUrl: data.profileUrl || 'https://www.faceit.com/en/players/SpEsHuL07'
         };
         applyFaceitBadge(data.level, data.elo, data.profileUrl);
         applyLeetifyTelemetry(data.leetify || null);
 
-        // If Leetify recentMatches lacked FACEIT games, append FACEIT history rows into Recent Matches
-        if (Array.isArray(data.faceitMatches) && data.faceitMatches.length && !cachedLeetifyMatches.some(m => m.mode === 'faceit')) {
+        // Legacy fallback only if an older Worker without syncMeta replies
+        if (!meta && Array.isArray(data.faceitMatches) && data.faceitMatches.length && !cachedLeetifyMatches.some(m => m.mode === 'faceit')) {
           cachedLeetifyMatches = [...cachedLeetifyMatches, ...data.faceitMatches.map(fm => ({
             id: null,
+            faceitMatchId: fm.matchId || null,
             map: fm.map || 'unknown',
             mode: 'faceit',
             outcome: fm.outcome || 'T',
@@ -2291,21 +2348,47 @@
           renderCS2Matches();
         }
 
+        const statusEl = document.getElementById('leetify-sync-status');
+        if (statusEl) {
+          const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+          const archivedTag = meta?.archivedMatchCount ? ` • ${meta.archivedMatchCount} ARCHIVED` : '';
+          statusEl.innerText = meta?.leetifyFromArchive
+            ? `KV ARCHIVE (LEETIFY OFFLINE) • ${nowStr}${archivedTag}`
+            : `SYNCED LIVE • ${nowStr}${archivedTag}`;
+        }
+
         const latestMatchPremier = cachedLeetifyMatches.find(m => m.mode === 'premier' && typeof m.rating === 'number' && m.rating >= 1000)?.rating ?? null;
         applyPremierBadge(data.premierRating ?? latestMatchPremier ?? currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
         renderFaceitLog(data.faceitMatches || []);
-        if (manualRefresh && typeof window.loadPremierHistory === 'function') {
-          window.loadPremierHistory();
+
+        if (data.premierHistory && typeof window.applyPremierHistoryData === 'function') {
+          window.applyPremierHistoryData(data.premierHistory);
+        } else if (isManual && typeof window.loadPremierHistory === 'function') {
+          window.loadPremierHistory(true);
+        }
+
+        if (isManual && refreshBtn) {
+          if (meta && (meta.premierUpdated || meta.faceitUpdated || meta.matchesUpdated)) {
+            flashCS2RefreshButton('✓ UPDATED', 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400');
+          } else if (meta?.fromArchive) {
+            flashCS2RefreshButton('⚠ ARCHIVE', 'border-amber-500/40 bg-amber-500/15 text-amber-400');
+          } else {
+            flashCS2RefreshButton('✓ SYNCED', 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400');
+          }
         }
       } catch (err) {
-        console.warn('[SpEsHuL07 Hub] Local/Cloudflare API endpoint unavailable, using fallback:', err.message);
-        cachedFaceitMeta = { level: null, elo: null, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
-        applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
-        applyPremierBadge(currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
-        applyLeetifyTelemetry(null);
-        renderFaceitLog([]);
+        console.warn('[SpEsHuL07 Hub] Local/Cloudflare API endpoint unavailable:', err.message);
+        if (!cachedLeetifyMatches.length && !cachedFaceitMatches.length) {
+          cachedFaceitMeta = { level: null, elo: null, fromArchive: false, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
+          applyFaceitBadge(null, null, 'https://www.faceit.com/en/players/SpEsHuL07');
+          applyPremierBadge(currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
+          applyLeetifyTelemetry(null);
+          renderFaceitLog([]);
+        }
+        if (isManual) {
+          flashCS2RefreshButton('⚠ FAILED', 'border-rose-500/40 bg-rose-500/15 text-rose-400');
+        }
       }
-      if (manualRefresh && refreshBtn) refreshBtn.innerText = '↻ REFRESH';
     }
 
     function updateLuxClock() {

@@ -9,8 +9,13 @@
   const CONTAINER_ID = "premier-history-panel";
   const INITIAL_VISIBLE_ROWS = 5;
   const matchDeltaMap = new Map();
+  const premierSeasonCache = new Map();
   let lastPremierData = null;
+  let premierSeasonsList = [];
+  let selectedPremierSeason = null;
+  let premierActiveSeason = null;
   let premierExpanded = false;
+  let premierLoadingSeason = false;
 
   window.__premierHistoryByMatchId = matchDeltaMap;
   window.getPremierDeltaForMatch = (matchId) => {
@@ -45,7 +50,7 @@
   }
 
   function getPremierTierColor(rating) {
-    if (typeof rating !== "number") return "#94a3b8";
+    if (typeof rating !== "number" || rating <= 0) return "#94a3b8";
     if (rating >= 30000) return "#facc15"; // Gold
     if (rating >= 25000) return "#ef4444"; // Red
     if (rating >= 20000) return "#ec4899"; // Pink
@@ -55,12 +60,20 @@
     return "#94a3b8";                      // Grey
   }
 
-  function formatDelta(val, isBaseline = false) {
-    if (isBaseline) return { text: "BASE", cls: "text-slate-400" };
+  function formatDelta(val, source = null) {
+    if (source === "season_start") return { text: "RECAL", cls: "text-amber-400" };
+    if (source === "baseline" || source === true) return { text: "BASE", cls: "text-slate-400" };
     if (typeof val !== "number" || !Number.isFinite(val)) return { text: "—", cls: "text-slate-400" };
     if (val > 0) return { text: `+${val.toLocaleString("en-US")}`, cls: "text-emerald-400" };
     if (val < 0) return { text: `${val.toLocaleString("en-US")}`, cls: "text-rose-400" };
     return { text: "0", cls: "text-slate-400" };
+  }
+
+  function formatShortDate(iso) {
+    if (!iso) return "—";
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return "—";
+    return new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
   }
 
   function formatRelativeTime(iso) {
@@ -77,9 +90,28 @@
     return `${days}d ago`;
   }
 
+  function buildSeasonTabsHtml(seasons, activeKey) {
+    const list = Array.isArray(seasons) ? seasons : [];
+    const tabs = [
+      ...list.map((s) => ({ id: s.id, label: s.shortLabel || s.id.toUpperCase(), title: s.label || s.id })),
+      { id: "all", label: "ALL", title: "All archived Premier seasons" },
+    ];
+    if (tabs.length < 2) return "";
+    return `
+      <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Premier season selector">
+        ${tabs.map((t) => {
+          const isActive = t.id === activeKey;
+          const cls = isActive
+            ? "bg-violet-500/20 text-violet-300 border-violet-500/45"
+            : "bg-purple-50/60 dark:bg-[#110b24]/70 text-slate-500 dark:text-slate-400 border-purple-200/70 dark:border-violet-500/20 hover:border-violet-400/50 hover:text-violet-300";
+          return `<button type="button" role="tab" aria-selected="${isActive ? "true" : "false"}" title="${escapeHtml(t.title)}" onclick="selectPremierSeason('${escapeHtml(t.id)}')" class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-bold uppercase transition-colors ${cls}">${escapeHtml(t.label)}</button>`;
+        }).join("")}
+      </div>`;
+  }
+
   function buildSparklineSvg(history, accentColor) {
     const allValid = Array.isArray(history)
-      ? history.filter((p) => p && typeof p.rating === "number" && Number.isFinite(p.rating))
+      ? history.filter((p) => p && typeof p.rating === "number" && Number.isFinite(p.rating) && p.rating > 0)
       : [];
     const valid = allValid.slice(-SPARKLINE_MAX_POINTS);
     if (valid.length < 2) {
@@ -110,7 +142,9 @@
     const areaPath = `${linePath} L${points[points.length - 1].x},${height - padY} L${points[0].x},${height - padY} Z`;
     const lastPt = points[points.length - 1];
     const hitDots = points.map((pt) => {
-      const dTxt = pt.source === "baseline"
+      const dTxt = pt.source === "season_start"
+        ? " (Recalibration)"
+        : pt.source === "baseline"
         ? " (BASE)"
         : (typeof pt.delta === "number" ? ` (${pt.delta > 0 ? "+" : ""}${pt.delta.toLocaleString("en-US")})` : "");
       const mapTxt = pt.map ? ` • ${formatMapLabel(pt.map)}` : "";
@@ -141,41 +175,76 @@
   }
 
   function renderPanel(container, data) {
-    if (!data || !data.hasData) {
+    const seasons = Array.isArray(data?.seasons) && data.seasons.length > 0 ? data.seasons : premierSeasonsList;
+    const currentKey = selectedPremierSeason || data?.selectedSeason || data?.activeSeason || "all";
+    const tabsHtml = buildSeasonTabsHtml(seasons, currentKey);
+    const activeSeasonObj = seasons.find((s) => s.id === currentKey) || null;
+    const isArchivedSeason = data?.seasonStatus === "closed" || data?.rankStatus === "archived";
+    const isCalibrating = data?.rankStatus === "calibrating";
+
+    if (!data || (!data.hasData && !isCalibrating)) {
       container.innerHTML = `
-        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-2 shadow-sm shadow-purple-950/10">
-          <div class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</div>
-          <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">No snapshots saved yet. Click <span class="text-violet-400 font-bold">↻ REFRESH</span> (or wait up to 5 min for the scheduled cron) to log your baseline rating.</p>
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3 shadow-sm shadow-purple-950/10">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</span>
+            ${isArchivedSeason ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 border border-slate-400/30 uppercase font-bold shrink-0">Season Archive</span>` : ""}
+          </div>
+          ${tabsHtml}
+          <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            ${premierLoadingSeason
+              ? "Loading season archive..."
+              : currentKey !== "all" && currentKey !== premierActiveSeason
+              ? `No snapshots saved for ${escapeHtml(activeSeasonObj?.label || currentKey.toUpperCase())}.`
+              : 'No snapshots saved yet. Click <span class="text-violet-400 font-bold">↻ REFRESH</span> (or wait up to 5 min for the scheduled cron) to log your baseline rating.'}
+          </p>
         </div>`;
       return;
     }
 
-    const tierColor = getPremierTierColor(data.currentRating);
+    const tierColor = isCalibrating ? "#f59e0b" : getPremierTierColor(data.currentRating);
     const allChanges = [...(data.history ?? [])].reverse();
-    const lastD = formatDelta(data.lastChange, allChanges.length === 1 && data.lastChange === null);
+    const lastEntry = allChanges[0] || null;
+    const lastD = isCalibrating
+      ? { text: "Placements", cls: "text-amber-400" }
+      : formatDelta(data.lastChange, lastEntry?.source || (allChanges.length === 1 && data.lastChange === null ? "baseline" : null));
     const d24 = formatDelta(data.delta24h);
     const d7 = formatDelta(data.delta7d);
-    const statusBadge =
-      data.rankStatus === "unranked_or_expired"
-        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Expired</span>`
-        : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase font-bold shrink-0">Live • 5m</span>`;
+    const netDeltaVal = typeof data?.summary?.netDelta === "number" ? data.summary.netDelta : null;
+    const netD = formatDelta(netDeltaVal);
+
+    const statusBadge = isArchivedSeason
+      ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 border border-slate-400/30 uppercase font-bold shrink-0">Season Archive</span>`
+      : isCalibrating
+      ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Calibrating</span>`
+      : data.rankStatus === "unranked_or_expired"
+      ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Expired</span>`
+      : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase font-bold shrink-0">Live • 5m</span>`;
+
+    const headlineText = isCalibrating
+      ? "Calibrating"
+      : typeof data.currentRating === "number" && data.currentRating > 0
+      ? data.currentRating.toLocaleString("en-US")
+      : "—";
 
     const hiddenCount = Math.max(0, allChanges.length - INITIAL_VISIBLE_ROWS);
     const visibleChanges = premierExpanded ? allChanges : allChanges.slice(0, INITIAL_VISIBLE_ROWS);
 
     const rowsHtml = visibleChanges
       .map((entry) => {
-        const dt = formatDelta(entry.delta, entry.source === "baseline");
+        const dt = formatDelta(entry.delta, entry.source);
         const mapLabel = escapeHtml(formatMapLabel(entry.map));
         const iconHtml = getMapIconHtml(entry.map);
         const scoreLabel = entry.score ? ` <span class="text-slate-400 font-normal">• ${escapeHtml(entry.score)}</span>` : "";
-        const ratingTxt = typeof entry.rating === "number" ? entry.rating.toLocaleString("en-US") : "—";
+        const recalChip = entry.source === "season_start"
+          ? ` <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold">Recalibration</span>`
+          : "";
+        const ratingTxt = typeof entry.rating === "number" && entry.rating > 0 ? entry.rating.toLocaleString("en-US") : "—";
         return `
           <div class="py-2 flex items-center justify-between gap-2 font-mono text-xs border-b border-purple-200/70 dark:border-violet-500/15 last:border-0">
             <div class="flex items-center gap-2 min-w-0">
               ${iconHtml}
               <div class="min-w-0">
-                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${mapLabel}${scoreLabel}</div>
+                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${mapLabel}${scoreLabel}${recalChip}</div>
                 <div class="text-[10px] text-slate-400 truncate">${escapeHtml(formatRelativeTime(entry.ts))}</div>
               </div>
             </div>
@@ -191,27 +260,27 @@
       ? `<button type="button" onclick="togglePremierHistoryExpanded()" class="mt-2 w-full py-2 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/75 hover:border-violet-400/60 hover:bg-purple-100/70 dark:hover:bg-violet-500/15 font-mono text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300 transition-colors duration-200">${premierExpanded ? "SHOW LESS ↑" : `VIEW MORE (${hiddenCount} MORE) ↓`}</button>`
       : "";
 
-    container.innerHTML = `
-      <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</span>
-          ${statusBadge}
-        </div>
+    const rangeNote = activeSeasonObj
+      ? `${formatShortDate(activeSeasonObj.startAt)} → ${activeSeasonObj.endAt ? formatShortDate(activeSeasonObj.endAt) : (activeSeasonObj.expectedEndDate ? `~${formatShortDate(activeSeasonObj.expectedEndDate)}` : "Now")}`
+      : "";
 
-        <div class="flex items-end justify-between gap-2">
-          <div class="min-w-0">
-            <div class="font-mono text-2xl sm:text-3xl font-black tracking-tight leading-none" style="color:${tierColor}">
-              ${typeof data.currentRating === "number" ? data.currentRating.toLocaleString("en-US") : "—"}
-            </div>
-            <div class="font-mono text-xs font-bold mt-1 ${lastD.cls}">${lastD.text}${lastD.text !== "BASE" && lastD.text !== "—" ? " last" : ""}</div>
+    const statsGridHtml = isArchivedSeason
+      ? `
+        <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+            <div class="text-[10px] text-slate-400 uppercase">Net Δ</div>
+            <div class="font-bold ${netD.cls}">${netD.text}</div>
           </div>
-          <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
-            <div>Polled: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(formatRelativeTime(data.lastPolledAt))}</span></div>
-            <div>Last Δ: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(formatRelativeTime(data.lastChangeAt))}</span></div>
-            <div>Peak: <span class="text-violet-500 dark:text-violet-300 font-bold">${data.peakRating ? data.peakRating.toLocaleString("en-US") : "—"}</span></div>
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+            <div class="text-[10px] text-slate-400 uppercase">Start</div>
+            <div class="font-bold text-slate-800 dark:text-slate-200">${data.summary?.start ? data.summary.start.toLocaleString("en-US") : "—"}</div>
           </div>
-        </div>
-
+          <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+            <div class="text-[10px] text-slate-400 uppercase">Low</div>
+            <div class="font-bold text-slate-800 dark:text-slate-200">${data.lowestRating ? data.lowestRating.toLocaleString("en-US") : "—"}</div>
+          </div>
+        </div>`
+      : `
         <div class="grid grid-cols-3 gap-2 font-mono text-xs">
           <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
             <div class="text-[10px] text-slate-400 uppercase">24h Δ</div>
@@ -225,7 +294,33 @@
             <div class="text-[10px] text-slate-400 uppercase">Low</div>
             <div class="font-bold text-slate-800 dark:text-slate-200">${data.lowestRating ? data.lowestRating.toLocaleString("en-US") : "—"}</div>
           </div>
+        </div>`;
+
+    container.innerHTML = `
+      <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-violet-500">// CS2 Premier History</span>
+            ${statusBadge}
+          </div>
+          ${tabsHtml ? `<div class="flex items-center justify-between gap-2 flex-wrap">${tabsHtml}${rangeNote ? `<span class="font-mono text-[9px] text-slate-400">${escapeHtml(rangeNote)}</span>` : ""}</div>` : ""}
         </div>
+
+        <div class="flex items-end justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-mono ${isCalibrating ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl"} font-black tracking-tight leading-none" style="color:${tierColor}">
+              ${headlineText}
+            </div>
+            <div class="font-mono text-xs font-bold mt-1 ${lastD.cls}">${lastD.text}${!isCalibrating && lastD.text !== "BASE" && lastD.text !== "RECAL" && lastD.text !== "—" ? " last" : ""}</div>
+          </div>
+          <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
+            <div>${isArchivedSeason ? "Matches" : "Polled"}: <span class="text-slate-800 dark:text-slate-200">${isArchivedSeason ? allChanges.length : escapeHtml(formatRelativeTime(data.lastPolledAt))}</span></div>
+            <div>Last Δ: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(formatRelativeTime(data.lastChangeAt))}</span></div>
+            <div>Peak: <span class="text-violet-500 dark:text-violet-300 font-bold">${data.peakRating ? data.peakRating.toLocaleString("en-US") : "—"}</span></div>
+          </div>
+        </div>
+
+        ${statsGridHtml}
 
         ${buildSparklineSvg(data.history, tierColor)}
 
@@ -234,7 +329,7 @@
             <span>${premierExpanded ? `All ${allChanges.length} Changes` : "Past 5 Games"}</span>
             ${hiddenCount > 0 ? `<span>${allChanges.length} total</span>` : ""}
           </div>
-          <div>${rowsHtml}</div>
+          <div>${rowsHtml || `<div class="py-3 font-mono text-[11px] text-slate-400 text-center">No snapshots yet in this season.</div>`}</div>
           ${toggleBtnHtml}
         </div>
       </div>`;
@@ -248,34 +343,100 @@
     }
   };
 
+  function indexMatchDeltas(history) {
+    if (!Array.isArray(history)) return;
+    for (const entry of history) {
+      if (entry?.matchId) {
+        matchDeltaMap.set(String(entry.matchId), entry);
+      }
+    }
+  }
+
   function applyPremierHistoryData(data) {
     const container = document.getElementById(CONTAINER_ID);
     if (!container) return;
-    lastPremierData = data;
 
-    matchDeltaMap.clear();
-    if (Array.isArray(data?.history)) {
-      for (const entry of data.history) {
-        if (entry?.matchId) {
-          matchDeltaMap.set(String(entry.matchId), entry);
-        }
-      }
+    if (Array.isArray(data?.seasons) && data.seasons.length > 0) {
+      premierSeasonsList = data.seasons;
+    }
+    if (data?.activeSeason) {
+      premierActiveSeason = data.activeSeason;
+    }
+    const dataKey = data?.selectedSeason || data?.activeSeason || "all";
+    if (data && typeof data === "object") {
+      premierSeasonCache.set(dataKey, data);
+    }
+    if (!selectedPremierSeason) {
+      selectedPremierSeason = dataKey;
     }
 
-    renderPanel(container, data);
+    indexMatchDeltas(data?.history);
+
+    // If the user is currently browsing a different season tab, keep showing that cached tab
+    const activeDisplay =
+      selectedPremierSeason && premierSeasonCache.has(selectedPremierSeason)
+        ? premierSeasonCache.get(selectedPremierSeason)
+        : data;
+    lastPremierData = activeDisplay;
+
+    renderPanel(container, activeDisplay);
     if (typeof window.renderCS2Matches === "function") {
       window.renderCS2Matches();
     }
   }
 
+  window.selectPremierSeason = async (seasonId) => {
+    const container = document.getElementById(CONTAINER_ID);
+    if (!container) return;
+    const target = String(seasonId || "current").toLowerCase();
+    selectedPremierSeason = target;
+    premierExpanded = false;
+
+    if (premierSeasonCache.has(target)) {
+      lastPremierData = premierSeasonCache.get(target);
+      renderPanel(container, lastPremierData);
+      return;
+    }
+
+    premierLoadingSeason = true;
+    renderPanel(container, null);
+    try {
+      const res = await fetch(`${ENDPOINT}&season=${encodeURIComponent(target)}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      premierSeasonCache.set(target, data);
+      if (Array.isArray(data?.seasons) && data.seasons.length > 0) {
+        premierSeasonsList = data.seasons;
+      }
+      indexMatchDeltas(data?.history);
+      if (selectedPremierSeason === target) {
+        lastPremierData = data;
+      }
+    } catch (err) {
+      container.innerHTML = `
+        <div class="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 font-mono text-xs text-rose-400">
+          Could not load Premier season (${escapeHtml(err.message)}).
+        </div>`;
+      return;
+    } finally {
+      premierLoadingSeason = false;
+    }
+    if (selectedPremierSeason === target && lastPremierData) {
+      renderPanel(container, lastPremierData);
+    }
+  };
+
   async function loadPremierHistory(bypassCache = false) {
     const container = document.getElementById(CONTAINER_ID);
     if (!container) return;
     const isBypass = bypassCache === true;
+    const seasonParam = selectedPremierSeason ? `&season=${encodeURIComponent(selectedPremierSeason)}` : "";
     try {
       const url = isBypass
-        ? `${ENDPOINT}&refresh=1&_=${Date.now()}`
-        : ENDPOINT;
+        ? `${ENDPOINT}${seasonParam}&refresh=1&_=${Date.now()}`
+        : `${ENDPOINT}${seasonParam}`;
       const res = await fetch(url, {
         headers: { Accept: "application/json" },
         cache: isBypass ? "no-store" : "default",

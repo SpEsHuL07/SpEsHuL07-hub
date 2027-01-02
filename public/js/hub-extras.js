@@ -116,13 +116,59 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-6 h-6 text-[#5865F2] dark:text-indigo-300"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>`;
   }
 
-  // XSS-safe chained fallback handler (reads URL from data attribute, never inline JS string)
+  // Zero-cost icon overrides for games whose Discord detectable catalog entry omits icon_hash
+  // or whose /rpc lookup is blocked from Workers egress (verified HTTP 200 on Discord CDN).
+  const GAME_ICON_OVERRIDES = {
+    "grand theft auto vi": "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=128",
+    "gta vi": "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=128",
+    "gta 6": "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=128",
+  };
+  const GAME_ID_ICON_OVERRIDES = {
+    "1445160676522856458": "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=128",
+  };
+
+  function stripPlatformSuffix(raw) {
+    return String(raw || "")
+      .replace(/\s*\((?:xbox(?:\s+series\s+x\s*\|?\s*s|\s+one)?|ps[45]|playstation\s*[45]|pc|steam|windows|mac|linux|switch(?:\s*2)?)\)\s*$/i, "")
+      .trim();
+  }
+
+  function normalizeActivityGameName(raw) {
+    return stripPlatformSuffix(raw)
+      .toLowerCase()
+      .replace(/[™®©]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function lookupGameIconOverride(appId, name, type) {
+    const cleanId = appId ? String(appId).trim() : "";
+    if (cleanId && Object.prototype.hasOwnProperty.call(GAME_ID_ICON_OVERRIDES, cleanId)) {
+      return GAME_ID_ICON_OVERRIDES[cleanId];
+    }
+    const isGameLike = Number(type) === 0 || Number(type) === 5;
+    if (isGameLike && name) {
+      const norm = normalizeActivityGameName(name);
+      if (norm && Object.prototype.hasOwnProperty.call(GAME_ICON_OVERRIDES, norm)) {
+        return GAME_ICON_OVERRIDES[norm];
+      }
+    }
+    return null;
+  }
+
+  // XSS-safe chained fallback handler (reads URLs from data attributes, never inline JS strings)
   window.__discordIconErr = (img) => {
     if (!img) return;
-    const next = img.getAttribute("data-fallback-src");
-    if (next && img.getAttribute("data-fb-tried") !== "1") {
+    const next1 = img.getAttribute("data-fallback-src");
+    if (next1 && img.getAttribute("data-fb-tried") !== "1") {
       img.setAttribute("data-fb-tried", "1");
-      img.src = next;
+      img.src = next1;
+      return;
+    }
+    const next2 = img.getAttribute("data-fallback-src2");
+    if (next2 && img.getAttribute("data-fb-tried2") !== "1") {
+      img.setAttribute("data-fb-tried2", "1");
+      img.src = next2;
       return;
     }
     img.classList.add("hidden");
@@ -146,6 +192,13 @@
     if (assetVal.startsWith("mp:external/")) {
       return `https://media.discordapp.net/external/${assetVal.slice("mp:external/".length)}`;
     }
+    if (assetVal.startsWith("mp:app-icons/") || assetVal.startsWith("mp:attachments/")) {
+      return `https://cdn.discordapp.com/${assetVal.slice("mp:".length)}`;
+    }
+    if (assetVal.startsWith("mp:")) {
+      // Unknown mp: prefix would 404 under /app-assets/; let override/API fallback handle it
+      return null;
+    }
     if (assetVal.startsWith("spotify:")) {
       return `https://i.scdn.co/image/${assetVal.slice("spotify:".length)}`;
     }
@@ -163,7 +216,10 @@
     const params = new URLSearchParams();
     if (validId) params.set("id", validId);
     // Only use game-name lookup for Playing/Competing so non-game titles (e.g., movies on Nuvio) never mismatch
-    if (isGameLike && name) params.set("name", String(name).trim().slice(0, 100));
+    if (isGameLike && name) {
+      const cleanName = stripPlatformSuffix(name).slice(0, 100);
+      if (cleanName) params.set("name", cleanName);
+    }
     const qs = params.toString();
     return qs ? `${DISCORD_ICON_API_BASE}?${qs}` : null;
   }
@@ -240,6 +296,7 @@
       const actName = act.name || "Activity";
       const appId = act.application_id ? String(act.application_id).trim() : null;
       const largeImage = resolveDiscordAsset(act.assets?.large_image, appId);
+      const iconOverrideUrl = lookupGameIconOverride(appId, actName, act.type);
       const iconFallbackUrl = buildAppIconFallbackUrl(appId, actName, act.type);
 
       items.push({
@@ -251,6 +308,7 @@
         details: act.details || null,
         state: act.state || null,
         largeImage,
+        iconOverrideUrl,
         iconFallbackUrl,
         largeText: act.assets?.large_text || null,
         smallImage: resolveDiscordAsset(act.assets?.small_image, appId),
@@ -274,6 +332,7 @@
         details: sp.artist ? String(sp.artist).replace(/;\s*/g, ", ") : null,
         state: sp.album || null,
         largeImage: toHttps(sp.album_art_url) || null,
+        iconOverrideUrl: null,
         iconFallbackUrl: null,
         largeText: sp.album || "Spotify",
         smallImage: null,
@@ -310,8 +369,12 @@
       ? String(act.state).trim()
       : "";
 
-    const primarySrc = act.largeImage || act.iconFallbackUrl || null;
-    const secondarySrc = act.largeImage && act.iconFallbackUrl ? act.iconFallbackUrl : null;
+    const candidates = [act.largeImage, act.iconOverrideUrl, act.iconFallbackUrl].filter(
+      (u, idx, arr) => Boolean(u) && arr.indexOf(u) === idx
+    );
+    const primarySrc = candidates[0] || null;
+    const secondarySrc = candidates[1] || null;
+    const tertiarySrc = candidates[2] || null;
     const fallbackBoxClass = "w-14 h-14 rounded-xl border border-purple-200/70 dark:border-violet-500/30 bg-[#5865F2]/10 dark:bg-[#1a1236] flex items-center justify-center";
     const smallBadgeHtml = act.smallImage
       ? `<img src="${esc(act.smallImage)}" alt="" title="${esc(act.smallText || "")}" class="w-5 h-5 rounded-full object-cover absolute -bottom-1 -right-1 ring-2 ring-white dark:ring-[#150e2b] bg-[#110b24]" onerror="this.style.display='none'">`
@@ -322,6 +385,7 @@
         <div class="relative w-14 h-14 shrink-0">
           <img src="${esc(primarySrc)}"
                ${secondarySrc ? `data-fallback-src="${esc(secondarySrc)}"` : ""}
+               ${tertiarySrc ? `data-fallback-src2="${esc(tertiarySrc)}"` : ""}
                alt=""
                title="${esc(act.largeText || act.name)}"
                class="w-14 h-14 rounded-xl object-cover border border-purple-200/60 dark:border-violet-500/30 bg-[#110b24]"

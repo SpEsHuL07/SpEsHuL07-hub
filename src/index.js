@@ -25,6 +25,25 @@ const DEFAULT_GH_BRANCH = "main";
 const DEFAULT_GH_PATH = "public/hub-data.json";
 const GH_COMMIT_MESSAGE = "chore(hub): update hub-data.json via Admin Panel";
 
+const KV_PREMIER_SEASON_PREFIX = "premier_season_";
+const KV_FACEIT_SEASON_PREFIX = "faceit_season_";
+
+// Independent season registries — CS2 Premier and FACEIT run on separate calendars.
+// Boundaries are half-open [startAt, endAt). Do not flip S6 active until Valve closes S5.
+const PREMIER_SEASONS = [
+  { id: "s4", label: "Premier S4", shortLabel: "S4", startAt: "2026-01-21T00:00:00Z", endAt: "2026-07-08T00:00:00Z", status: "closed" },
+  { id: "s5", label: "Premier S5", shortLabel: "S5", startAt: "2026-07-08T00:00:00Z", endAt: null, expectedEndDate: "2027-01-11", status: "active" },
+  // When Valve closes S5 and starts S6, set s5.endAt + status: "closed" and uncomment:
+  // { id: "s6", label: "Premier S6", shortLabel: "S6", startAt: "2027-01-12T00:00:00Z", endAt: null, status: "active" },
+];
+
+const FACEIT_SEASONS = [
+  { id: "s7", label: "FACEIT S7", shortLabel: "S7", startAt: "2025-11-19T00:00:00Z", endAt: "2026-04-22T13:00:00Z", status: "closed" },
+  { id: "s8", label: "FACEIT S8", shortLabel: "S8", startAt: "2026-04-22T13:00:00Z", endAt: "2026-08-05T00:00:00Z", status: "closed" },
+  { id: "s9", label: "FACEIT S9", shortLabel: "S9", startAt: "2026-08-05T00:00:00Z", endAt: "2026-12-09T12:00:00Z", status: "closed" },
+  { id: "s10", label: "FACEIT S10", shortLabel: "S10", startAt: "2026-12-09T12:00:00Z", endAt: null, status: "active" },
+];
+
 const DISCORD_DETECTABLE_KV_KEY = "discord_detectable_icons_v1";
 const DISCORD_API_TIMEOUT_MS = 5000;
 const DISCORD_DETECTABLE_TIMEOUT_MS = 12000;
@@ -36,10 +55,21 @@ const DISCORD_ICON_MISS_TTL_SEC = 3600;
 const DISCORD_ICON_ERR_TTL_SEC = 300;
 const DISCORD_USER_AGENT = "SpEsHuL07-Hub/1.0 (+https://speshul07.win)";
 
+// Fast-path overrides for games whose detectable entry omits icon_hash or whose /rpc is blocked on Workers egress.
+const DISCORD_ICON_OVERRIDES_BY_ID = {
+  "1445160676522856458": { id: "1445160676522856458", icon: "251322eb2a778edc62ecce8d791e3701" },
+};
+const DISCORD_ICON_OVERRIDES_BY_NAME = {
+  "grand theft auto vi": "1445160676522856458",
+  "gta vi": "1445160676522856458",
+  "gta 6": "1445160676522856458",
+};
+
 let discordDetectableMem = null;
 let discordDetectableMemAt = 0;
 let discordDetectableLastFailAt = 0;
 let discordDetectableInFlight = null;
+const frozenSeasonKeysChecked = new Set();
 
 // Used ONLY as a last-resort fallback when Leetify omits mode/rank metadata.
 // de_cache removed; explicit API mode signals take priority.
@@ -156,6 +186,172 @@ function utf8ToBase64(str) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
+}
+
+// ---------- Season Registry & Cold Archive Helpers ----------
+
+function getActiveSeason(registry) {
+  for (let i = registry.length - 1; i >= 0; i--) {
+    if (registry[i].status === "active") return registry[i];
+  }
+  return registry[registry.length - 1] || null;
+}
+
+function getSeasonById(registry, id) {
+  const target = String(id || "").toLowerCase();
+  return registry.find((s) => s.id === target) || null;
+}
+
+function resolveSeasonId(registry, isoTs) {
+  if (!isoTs) return null;
+  const ms = Date.parse(isoTs);
+  if (!Number.isFinite(ms)) return null;
+  for (let i = registry.length - 1; i >= 0; i--) {
+    const s = registry[i];
+    const startMs = s.startAt ? Date.parse(s.startAt) : -Infinity;
+    const endMs = s.endAt ? Date.parse(s.endAt) : Infinity;
+    if (ms >= startMs && ms < endMs) return s.id;
+  }
+  return null;
+}
+
+function getPremierEntrySeason(entry) {
+  if (entry?.season && getSeasonById(PREMIER_SEASONS, entry.season)) {
+    return String(entry.season).toLowerCase();
+  }
+  return resolveSeasonId(PREMIER_SEASONS, entry?.matchFinishedAt || entry?.ts);
+}
+
+function getFaceitMatchSeason(match) {
+  if (match?.season && getSeasonById(FACEIT_SEASONS, match.season)) {
+    return String(match.season).toLowerCase();
+  }
+  return resolveSeasonId(FACEIT_SEASONS, match?.finishedAt);
+}
+
+function buildSeasonSummary(items, valueKey, options = {}) {
+  const { chronological = false } = options;
+  const ordered = chronological ? items : [...items].reverse();
+  const list = Array.isArray(ordered) ? ordered : [];
+  let wins = 0;
+  let losses = 0;
+  let ties = 0;
+  const vals = [];
+
+  for (const item of list) {
+    const out = String(item?.outcome || "").toUpperCase();
+    if (out === "W") wins++;
+    else if (out === "L") losses++;
+    else if (out === "T" && item?.source !== "baseline" && item?.source !== "season_start") ties++;
+    const v = toNum(item?.[valueKey]);
+    if (v !== null && v > 0) vals.push(v);
+  }
+
+  const start = vals.length > 0 ? vals[0] : null;
+  const currentOrEnd = vals.length > 0 ? vals[vals.length - 1] : null;
+  const peak = vals.length > 0 ? Math.max(...vals) : null;
+  const low = vals.length > 0 ? Math.min(...vals) : null;
+  const netDelta = vals.length >= 2 ? currentOrEnd - start : null;
+
+  return {
+    start,
+    peak,
+    low,
+    currentOrEnd,
+    netDelta,
+    wins,
+    losses,
+    ties,
+    matches: list.length,
+    ratedMatches: vals.length,
+  };
+}
+
+function buildSeasonsMeta(registry, items, getSeasonFn, frozenIds = new Set()) {
+  const counts = new Map();
+  for (const item of items) {
+    const sid = getSeasonFn(item);
+    if (sid) counts.set(sid, (counts.get(sid) || 0) + 1);
+  }
+  return [...registry]
+    .reverse()
+    .map((s) => ({
+      id: s.id,
+      label: s.label,
+      shortLabel: s.shortLabel,
+      status: s.status,
+      startAt: s.startAt,
+      endAt: s.endAt,
+      expectedEndDate: s.expectedEndDate || null,
+      count: counts.get(s.id) || 0,
+      archived: frozenIds.has(s.id),
+    }))
+    .filter((s) => s.status === "active" || s.count > 0 || s.archived);
+}
+
+function resolveRequestedSeasonParam(rawSeason, registry) {
+  const s = String(rawSeason || "current").trim().toLowerCase();
+  if (!s || s === "current" || s === "active") {
+    const active = getActiveSeason(registry);
+    return active ? active.id : "all";
+  }
+  if (s === "all") return "all";
+  const found = getSeasonById(registry, s);
+  return found ? found.id : (getActiveSeason(registry)?.id || "all");
+}
+
+function annotateFaceitSeasonBoundaries(matchesDesc) {
+  return matchesDesc.map((m, i) => {
+    const season = getFaceitMatchSeason(m);
+    const prev = matchesDesc[i + 1];
+    const prevSeason = prev ? getFaceitMatchSeason(prev) : null;
+    const isSeasonStart = Boolean(prev && season && prevSeason && season !== prevSeason);
+    return {
+      ...m,
+      season,
+      isSeasonStart,
+      eloDelta: isSeasonStart ? null : toNum(m.eloDelta),
+    };
+  });
+}
+
+async function maybeFreezeClosedSeasons(env, registry, kvPrefix, items, getSeasonFn, extraMeta = {}) {
+  if (!env?.PREMIER_KV || !Array.isArray(items) || items.length === 0) return 0;
+  let writes = 0;
+
+  for (const season of registry) {
+    if (season.status !== "closed") continue;
+    const kvKey = `${kvPrefix}${season.id}`;
+    if (frozenSeasonKeysChecked.has(kvKey)) continue;
+
+    const seasonItems = items.filter((item) => getSeasonFn(item) === season.id);
+    if (seasonItems.length === 0) continue;
+
+    try {
+      const existing = await env.PREMIER_KV.get(kvKey, { type: "json" });
+      if (existing && Array.isArray(existing.items) && existing.items.length > 0) {
+        frozenSeasonKeysChecked.add(kvKey);
+        continue;
+      }
+      const payload = {
+        version: 1,
+        season: season.id,
+        label: season.label,
+        startAt: season.startAt,
+        endAt: season.endAt,
+        frozenAt: new Date().toISOString(),
+        ...extraMeta,
+        items: seasonItems,
+      };
+      await env.PREMIER_KV.put(kvKey, JSON.stringify(payload));
+      frozenSeasonKeysChecked.add(kvKey);
+      writes += 1;
+    } catch (err) {
+      console.warn(`Season freeze failed for ${kvKey}:`, err?.message || err);
+    }
+  }
+
+  return writes;
 }
 
 // ---------- Shared Leetify Match Parser & Classifier ----------
@@ -480,17 +676,25 @@ function mergeFaceitStore(prevStore, incoming) {
   const byId = new Map();
   let matchesChanged = false;
 
-  const sanitize = (m) => ({
-    matchId: String(m.matchId),
-    map: m.map || null,
-    score: m.score || null,
-    outcome: m.outcome || "T",
-    kills: toNum(m.kills),
-    deaths: toNum(m.deaths),
-    elo: toNum(m.elo),
-    eloDelta: toNum(m.eloDelta),
-    finishedAt: toIsoTimestamp(m.finishedAt) || null,
-  });
+  const sanitize = (m) => {
+    const finishedAt = toIsoTimestamp(m.finishedAt) || null;
+    const elo = toNum(m.elo);
+    return {
+      matchId: String(m.matchId),
+      map: m.map || null,
+      score: m.score || null,
+      outcome: m.outcome || "T",
+      kills: toNum(m.kills),
+      deaths: toNum(m.deaths),
+      elo,
+      ...(m.eloProvisional === true ? { eloProvisional: true } : {}),
+      eloDelta: toNum(m.eloDelta),
+      finishedAt,
+      season: (m.season && getSeasonById(FACEIT_SEASONS, m.season))
+        ? String(m.season).toLowerCase()
+        : resolveSeasonId(FACEIT_SEASONS, finishedAt),
+    };
+  };
 
   for (const raw of prevMatches) {
     if (!raw?.matchId) continue;
@@ -509,17 +713,33 @@ function mergeFaceitStore(prevStore, incoming) {
     }
 
     const updated = { ...existing };
-    for (const key of ["map", "score", "kills", "deaths", "elo", "finishedAt"]) {
+    for (const key of ["map", "score", "kills", "deaths", "finishedAt"]) {
       if (inc[key] !== null && inc[key] !== undefined && inc[key] !== "" && existing[key] !== inc[key]) {
         if (existing[key] === null || existing[key] === undefined || existing[key] === "") {
           updated[key] = inc[key];
         }
       }
     }
+    // Allow authoritative stats/v1 Elo to replace null or provisionally seeded live Elo
+    if (
+      inc.elo !== null &&
+      inc.eloProvisional !== true &&
+      (existing.elo === null || existing.eloProvisional === true)
+    ) {
+      if (!valuesEqual(existing.elo, inc.elo) || existing.eloProvisional === true) {
+        updated.elo = inc.elo;
+        delete updated.eloProvisional;
+      }
+    }
     if (inc.outcome && inc.outcome !== "T" && existing.outcome === "T") {
       updated.outcome = inc.outcome;
     }
-    if (Object.keys(updated).some((k) => !valuesEqual(updated[k], existing[k]))) {
+    const resolvedSeason = getFaceitMatchSeason(updated);
+    if (resolvedSeason && updated.season !== resolvedSeason) {
+      updated.season = resolvedSeason;
+    }
+    if (Object.keys(updated).some((k) => !valuesEqual(updated[k], existing[k])) ||
+        Boolean(updated.eloProvisional) !== Boolean(existing.eloProvisional)) {
       byId.set(id, updated);
       matchesChanged = true;
     }
@@ -529,21 +749,30 @@ function mergeFaceitStore(prevStore, incoming) {
     (a, b) => (Date.parse(b.finishedAt) || 0) - (Date.parse(a.finishedAt) || 0)
   );
 
-  // Seed live Elo on newest match if FACEIT stats v1 hasn't populated it yet
+  // Seed live Elo on newest match if FACEIT stats v1 hasn't populated it yet (marked provisional)
   if (merged.length > 0 && merged[0].elo === null && typeof incoming?.elo === "number") {
     merged[0].elo = incoming.elo;
+    merged[0].eloProvisional = true;
     matchesChanged = true;
   }
 
-  // Recompute eloDelta across the entire archive (fixes the 30-match seam)
+  // Recompute eloDelta across the entire archive, resetting cleanly at season boundaries
   for (let i = 0; i < merged.length; i++) {
+    const cur = merged[i];
     const prev = merged[i + 1];
-    if (prev && merged[i].elo !== null && prev.elo !== null) {
-      const nextDelta = merged[i].elo - prev.elo;
-      if (!valuesEqual(merged[i].eloDelta, nextDelta)) {
-        merged[i].eloDelta = nextDelta;
-        matchesChanged = true;
-      }
+    const curSeason = getFaceitMatchSeason(cur);
+    const prevSeason = prev ? getFaceitMatchSeason(prev) : null;
+    const isBoundary = Boolean(prev && curSeason && prevSeason && curSeason !== prevSeason);
+    const nextDelta =
+      !isBoundary && prev && cur.elo !== null && prev.elo !== null
+        ? cur.elo - prev.elo
+        : isBoundary
+        ? null
+        : cur.eloDelta;
+
+    if (!valuesEqual(cur.eloDelta, nextDelta)) {
+      cur.eloDelta = nextDelta;
+      matchesChanged = true;
     }
   }
 
@@ -929,12 +1158,20 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
   let wroteHistory = false;
   let wroteLatest = false;
 
-  if (typeof snapshot.rating !== "number" || !Number.isFinite(snapshot.rating)) {
-    const statusChanged = !prevLatest || prevLatest.rankStatus !== "unranked_or_expired";
+  const activeSeason = getActiveSeason(PREMIER_SEASONS);
+  const activeSeasonId = activeSeason ? activeSeason.id : null;
+
+  if (typeof snapshot.rating !== "number" || !Number.isFinite(snapshot.rating) || snapshot.rating <= 0) {
+    const hasActiveSeasonPoints = prevHistory.some(
+      (p) => p && typeof p.rating === "number" && p.rating > 0 && getPremierEntrySeason(p) === activeSeasonId
+    );
+    const nextRankStatus = !hasActiveSeasonPoints && activeSeasonId ? "calibrating" : "unranked_or_expired";
+    const statusChanged = !prevLatest || prevLatest.rankStatus !== nextRankStatus;
     const nextLatest = {
       ...(prevLatest ?? {}),
-      currentRating: prevLatest?.currentRating ?? null,
-      rankStatus: "unranked_or_expired",
+      currentRating: nextRankStatus === "calibrating" ? null : (prevLatest?.currentRating ?? null),
+      rankStatus: nextRankStatus,
+      activeSeason: activeSeasonId,
       lastPolledAt: statusChanged || heartbeatDue ? nowIso : prevLatest.lastPolledAt,
     };
     if (env?.PREMIER_KV && (statusChanged || heartbeatDue)) {
@@ -956,6 +1193,10 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
 
   const rating = Math.round(snapshot.rating);
   const lastPoint = prevHistory.length > 0 ? prevHistory[prevHistory.length - 1] : null;
+  const lastPointSeason = lastPoint ? getPremierEntrySeason(lastPoint) : null;
+  const isNewSeasonBoundary = Boolean(
+    lastPoint && activeSeasonId && lastPointSeason && lastPointSeason !== activeSeasonId
+  );
   const rawMatch = snapshot.latestMatch ?? null;
   const recentPremierMatches = Array.isArray(snapshot.recentPremierMatches)
     ? snapshot.recentPremierMatches
@@ -973,18 +1214,20 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
   let delta = null;
   let nextHistory = [...prevHistory];
 
-  if (!lastPoint || lastPoint.rating !== rating) {
-    delta = lastPoint ? rating - lastPoint.rating : null;
+  if (!lastPoint || isNewSeasonBoundary || lastPoint.rating !== rating) {
+    delta = lastPoint && !isNewSeasonBoundary ? rating - lastPoint.rating : null;
+    const entrySeason = resolveSeasonId(PREMIER_SEASONS, matchMeta?.finishedAt || nowIso) || activeSeasonId;
     nextHistory.push({
       ts: nowIso,
       rating,
       delta,
+      season: entrySeason,
       matchId: matchMeta?.matchId ?? null,
       map: matchMeta?.map ?? null,
       score: matchMeta?.score ?? null,
       outcome: matchMeta?.outcome ?? null,
       matchFinishedAt: matchMeta?.finishedAt ?? null,
-      source: lastPoint ? "leetify_poll" : "baseline",
+      source: !lastPoint ? "baseline" : isNewSeasonBoundary ? "season_start" : "leetify_poll",
     });
     if (nextHistory.length > MAX_HISTORY_ENTRIES) {
       nextHistory = nextHistory.slice(nextHistory.length - MAX_HISTORY_ENTRIES);
@@ -994,11 +1237,13 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
   } else if (
     lastPoint &&
     lastPoint.source !== "baseline" &&
+    lastPoint.source !== "season_start" &&
     !lastPoint.matchId &&
     matchMeta?.matchId
   ) {
     nextHistory[nextHistory.length - 1] = {
       ...lastPoint,
+      season: lastPoint.season || activeSeasonId,
       matchId: matchMeta.matchId,
       map: matchMeta.map ?? lastPoint.map ?? null,
       score: matchMeta.score ?? lastPoint.score ?? null,
@@ -1069,14 +1314,17 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
     wroteHistory = true;
   }
 
-  const allRatings = nextHistory.map((p) => p.rating).filter((r) => typeof r === "number");
-  const peakRating = allRatings.length > 0 ? Math.max(...allRatings) : rating;
-  const lowestRating = allRatings.length > 0 ? Math.min(...allRatings) : rating;
+  const activeRatings = nextHistory
+    .filter((p) => typeof p.rating === "number" && p.rating > 0)
+    .map((p) => p.rating);
+  const peakRating = activeRatings.length > 0 ? Math.max(...activeRatings) : rating;
+  const lowestRating = activeRatings.length > 0 ? Math.min(...activeRatings) : rating;
   const latestPoint = nextHistory[nextHistory.length - 1];
 
   const semanticLatest = {
     currentRating: rating,
     rankStatus: "ranked",
+    activeSeason: activeSeasonId,
     peakRating,
     lowestRating,
     lastChange: typeof latestPoint?.delta === "number" ? latestPoint.delta : null,
@@ -1117,23 +1365,44 @@ async function recordPremierSnapshot(env, snapshot, options = {}) {
 }
 
 function computeWindowDelta(history, currentRating, windowMs, nowMs) {
-  if (typeof currentRating !== "number" || history.length === 0) return null;
+  const valid = history.filter((p) => p && typeof p.rating === "number" && p.rating > 0);
+  if (typeof currentRating !== "number" || currentRating <= 0 || valid.length === 0) return null;
   const cutoff = nowMs - windowMs;
   let baseline = null;
-  for (let i = history.length - 1; i >= 0; i--) {
-    const t = Date.parse(history[i].ts);
+  for (let i = valid.length - 1; i >= 0; i--) {
+    const t = Date.parse(valid[i].ts);
     if (Number.isFinite(t) && t <= cutoff) {
-      baseline = history[i];
+      baseline = valid[i];
       break;
     }
   }
-  if (!baseline) baseline = history[0];
+  if (!baseline) baseline = valid[0];
   return currentRating - baseline.rating;
 }
 
-function buildPublicPayload(data, limit = 100) {
-  const { latest, history } = data;
-  if (!latest && history.length === 0) {
+function buildPublicPayload(data, limit = 100, options = {}) {
+  const { latest, history: rawHistory } = data;
+  const allHistory = Array.isArray(options.allHistory)
+    ? options.allHistory
+    : Array.isArray(rawHistory)
+    ? rawHistory
+    : [];
+  const activeSeasonObj = getActiveSeason(PREMIER_SEASONS);
+  const activeSeasonId = activeSeasonObj ? activeSeasonObj.id : "all";
+  const selectedSeason = options.season
+    ? resolveRequestedSeasonParam(options.season, PREMIER_SEASONS)
+    : activeSeasonId;
+  const selectedSeasonMeta =
+    selectedSeason === "all" ? null : getSeasonById(PREMIER_SEASONS, selectedSeason);
+  const seasonStatus = selectedSeasonMeta ? selectedSeasonMeta.status : "all";
+  const seasons = buildSeasonsMeta(
+    PREMIER_SEASONS,
+    allHistory,
+    getPremierEntrySeason,
+    options.frozenIds instanceof Set ? options.frozenIds : new Set()
+  );
+
+  if (!latest && allHistory.length === 0 && !options.frozenStore) {
     return {
       hasData: false,
       currentRating: null,
@@ -1147,28 +1416,78 @@ function buildPublicPayload(data, limit = 100) {
       lastChangeAt: null,
       lastMap: null,
       totalPoints: 0,
+      allPointsCount: 0,
+      selectedSeason,
+      activeSeason: activeSeasonId,
+      seasonStatus,
+      seasons,
+      summary: buildSeasonSummary([], "rating", { chronological: true }),
       history: [],
     };
   }
 
+  let scopedHistory;
+  if (Array.isArray(options.frozenStore?.items)) {
+    scopedHistory = options.frozenStore.items;
+  } else if (selectedSeason === "all") {
+    scopedHistory = allHistory;
+  } else {
+    scopedHistory = allHistory.filter((p) => getPremierEntrySeason(p) === selectedSeason);
+  }
+
+  // Ensure season tag is present and deltas never bridge across seasons
+  const annotated = scopedHistory.map((entry, idx) => {
+    const season = getPremierEntrySeason(entry);
+    const prev = scopedHistory[idx - 1];
+    const prevSeason = prev ? getPremierEntrySeason(prev) : null;
+    const isBoundary = Boolean(prev && season && prevSeason && season !== prevSeason);
+    const isSeasonStart = entry?.source === "season_start" || isBoundary;
+    return {
+      ...entry,
+      season,
+      delta: isSeasonStart ? null : toNum(entry?.delta),
+      ...(isBoundary && entry?.source !== "season_start" ? { source: "season_start" } : {}),
+    };
+  });
+
   const nowMs = Date.now();
   const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100));
-  const currentRating = latest?.currentRating ?? history[history.length - 1]?.rating ?? null;
+  const summary = buildSeasonSummary(annotated, "rating", { chronological: true });
+  const isViewingActive = selectedSeason === activeSeasonId;
+  const isViewingAll = selectedSeason === "all";
+  const lastAnnotated = annotated.length > 0 ? annotated[annotated.length - 1] : null;
+  const currentRating =
+    isViewingActive && latest?.rankStatus === "calibrating"
+      ? null
+      : isViewingActive || isViewingAll
+      ? (toNum(latest?.currentRating) ?? summary.currentOrEnd)
+      : summary.currentOrEnd;
+  const rankStatus = isViewingActive
+    ? (latest?.rankStatus ?? (annotated.length > 0 ? "ranked" : "calibrating"))
+    : seasonStatus === "closed"
+    ? "archived"
+    : (latest?.rankStatus ?? "ranked");
 
   return {
-    hasData: true,
+    hasData: annotated.length > 0 || (isViewingActive && Boolean(latest)),
     currentRating,
-    rankStatus: latest?.rankStatus ?? "ranked",
-    peakRating: latest?.peakRating ?? currentRating,
-    lowestRating: latest?.lowestRating ?? currentRating,
-    lastChange: typeof latest?.lastChange === "number" ? latest.lastChange : null,
-    delta24h: computeWindowDelta(history, currentRating, 24 * 60 * 60 * 1000, nowMs),
-    delta7d: computeWindowDelta(history, currentRating, 7 * 24 * 60 * 60 * 1000, nowMs),
+    rankStatus,
+    peakRating: summary.peak ?? currentRating,
+    lowestRating: summary.low ?? currentRating,
+    lastChange: lastAnnotated ? (typeof lastAnnotated.delta === "number" ? lastAnnotated.delta : null) : null,
+    delta24h: isViewingActive || isViewingAll ? computeWindowDelta(annotated, currentRating, 24 * 60 * 60 * 1000, nowMs) : null,
+    delta7d: isViewingActive || isViewingAll ? computeWindowDelta(annotated, currentRating, 7 * 24 * 60 * 60 * 1000, nowMs) : null,
     lastPolledAt: latest?.lastPolledAt ?? null,
-    lastChangeAt: latest?.lastChangeAt ?? null,
-    lastMap: latest?.lastMap ?? null,
-    totalPoints: history.length,
-    history: history.slice(-safeLimit),
+    lastChangeAt: lastAnnotated?.ts ?? latest?.lastChangeAt ?? null,
+    lastMap: lastAnnotated?.map ?? (isViewingActive ? latest?.lastMap ?? null : null),
+    totalPoints: annotated.length,
+    allPointsCount: allHistory.length,
+    selectedSeason,
+    activeSeason: activeSeasonId,
+    seasonStatus,
+    seasons,
+    summary,
+    history: annotated.slice(-safeLimit),
   };
 }
 
@@ -1208,6 +1527,7 @@ async function handleFaceit(request, env) {
     premierHistory: null,
     leetify: null,
     faceitMatches: [],
+    faceitHistoryMeta: null,
     warnings: [],
     error: null,
     syncMeta: {
@@ -1324,7 +1644,15 @@ async function handleFaceit(request, env) {
       responsePayload.syncMeta.fromArchive = true;
     }
   }
-  responsePayload.syncMeta.archivedFaceitCount = responsePayload.faceitMatches.length;
+  const annotatedFaceit = annotateFaceitSeasonBoundaries(responsePayload.faceitMatches);
+  responsePayload.faceitMatches = annotatedFaceit;
+  const activeFaceitSeason = getActiveSeason(FACEIT_SEASONS);
+  responsePayload.faceitHistoryMeta = {
+    activeSeason: activeFaceitSeason ? activeFaceitSeason.id : "all",
+    seasons: buildSeasonsMeta(FACEIT_SEASONS, annotatedFaceit, getFaceitMatchSeason),
+    summary: buildSeasonSummary(annotatedFaceit, "elo", { chronological: false }),
+  };
+  responsePayload.syncMeta.archivedFaceitCount = annotatedFaceit.length;
 
   // ---------- Leetify & Premier sync or KV archive fallback ----------
   const isValidProfile = leetifySettled.status === "fulfilled" && isValidLeetifyProfile(liveLeetifyProfile);
@@ -1701,14 +2029,40 @@ async function handlePremierHistory(request, env) {
     const isRefresh = url.searchParams.get("refresh") === "1";
     const limitParam = url.searchParams.get("limit");
     const limit = limitParam ? Number.parseInt(limitParam, 10) : 100;
-    const data = await readPremierData(env);
-    const payload = buildPublicPayload(data, limit);
+    const requestedSeason = resolveRequestedSeasonParam(
+      url.searchParams.get("season") || "current",
+      PREMIER_SEASONS
+    );
+    const seasonMeta =
+      requestedSeason === "all" ? null : getSeasonById(PREMIER_SEASONS, requestedSeason);
+    const isClosedSeason = Boolean(seasonMeta && seasonMeta.status === "closed");
 
-    return jsonResponse(payload, 200, {
-      "Cache-Control": isRefresh
-        ? "no-store"
-        : "public, max-age=60, stale-while-revalidate=120",
+    const [data, frozenStore] = await Promise.all([
+      readPremierData(env),
+      isClosedSeason
+        ? readKvJsonSafe(env, `${KV_PREMIER_SEASON_PREFIX}${requestedSeason}`)
+        : Promise.resolve(null),
+    ]);
+
+    const frozenIds = new Set();
+    if (frozenStore && Array.isArray(frozenStore.items) && frozenStore.items.length > 0) {
+      frozenIds.add(requestedSeason);
+    }
+
+    const payload = buildPublicPayload(data, limit, {
+      season: requestedSeason,
+      frozenStore,
+      allHistory: data.history,
+      frozenIds,
     });
+
+    const cacheControl = isRefresh
+      ? "no-store"
+      : isClosedSeason
+      ? "public, max-age=86400, immutable"
+      : "public, max-age=60, stale-while-revalidate=120";
+
+    return jsonResponse(payload, 200, { "Cache-Control": cacheControl });
   } catch (err) {
     console.error("premier-history error:", err.message);
     return jsonResponse({ error: "Failed to load Premier history" }, 500);
@@ -1729,25 +2083,71 @@ async function handleFaceitHistory(request, env) {
       1,
       Math.min(MAX_FACEIT_HISTORY_ENTRIES, Number.parseInt(url.searchParams.get("limit") || "100", 10) || 100)
     );
-    const store = await readKvJsonSafe(env, KV_FACEIT_HISTORY_KEY);
-    const matches = Array.isArray(store?.matches) ? store.matches : [];
+    const requestedSeason = resolveRequestedSeasonParam(
+      url.searchParams.get("season") || "current",
+      FACEIT_SEASONS
+    );
+    const activeSeasonObj = getActiveSeason(FACEIT_SEASONS);
+    const activeSeasonId = activeSeasonObj ? activeSeasonObj.id : "all";
+    const seasonMeta =
+      requestedSeason === "all" ? null : getSeasonById(FACEIT_SEASONS, requestedSeason);
+    const isClosedSeason = Boolean(seasonMeta && seasonMeta.status === "closed");
+
+    const [store, frozenStore] = await Promise.all([
+      readKvJsonSafe(env, KV_FACEIT_HISTORY_KEY),
+      isClosedSeason
+        ? readKvJsonSafe(env, `${KV_FACEIT_SEASON_PREFIX}${requestedSeason}`)
+        : Promise.resolve(null),
+    ]);
+
+    const rollingMatches = annotateFaceitSeasonBoundaries(
+      Array.isArray(store?.matches) ? store.matches : []
+    );
+    const frozenIds = new Set();
+    if (frozenStore && Array.isArray(frozenStore.items) && frozenStore.items.length > 0) {
+      frozenIds.add(requestedSeason);
+    }
+
+    let scopedMatches;
+    if (Array.isArray(frozenStore?.items) && frozenStore.items.length > 0) {
+      scopedMatches = annotateFaceitSeasonBoundaries(frozenStore.items);
+    } else if (requestedSeason === "all") {
+      scopedMatches = rollingMatches;
+    } else {
+      scopedMatches = rollingMatches.filter((m) => getFaceitMatchSeason(m) === requestedSeason);
+    }
+
+    const summary = buildSeasonSummary(scopedMatches, "elo", { chronological: false });
+    const seasons = buildSeasonsMeta(
+      FACEIT_SEASONS,
+      rollingMatches,
+      getFaceitMatchSeason,
+      frozenIds
+    );
+    const cacheControl = isRefresh
+      ? "no-store"
+      : isClosedSeason
+      ? "public, max-age=86400, immutable"
+      : "public, max-age=60, stale-while-revalidate=120";
 
     return jsonResponse(
       {
-        hasData: Boolean(store && matches.length > 0),
+        hasData: scopedMatches.length > 0,
         level: store?.level ?? null,
         elo: toNum(store?.elo),
         profileUrl: store?.profileUrl ?? null,
         lastSyncedAt: store?.lastSyncedAt ?? null,
-        totalMatches: matches.length,
-        matches: matches.slice(0, limit),
+        selectedSeason: requestedSeason,
+        activeSeason: activeSeasonId,
+        seasonStatus: seasonMeta ? seasonMeta.status : "all",
+        seasons,
+        summary,
+        totalMatches: scopedMatches.length,
+        allMatchesCount: rollingMatches.length,
+        matches: scopedMatches.slice(0, limit),
       },
       200,
-      {
-        "Cache-Control": isRefresh
-          ? "no-store"
-          : "public, max-age=60, stale-while-revalidate=120",
-      }
+      { "Cache-Control": cacheControl }
     );
   } catch (err) {
     console.error("faceit-history error:", err.message);
@@ -1766,21 +2166,42 @@ async function handleMatchHistory(request, env) {
     const url = new URL(request.url);
     const isRefresh = url.searchParams.get("refresh") === "1";
     const modeFilter = String(url.searchParams.get("mode") || "all").toLowerCase();
+    const rawSeasonParam = String(url.searchParams.get("season") || "all").trim().toLowerCase();
     const limit = Math.max(
       1,
       Math.min(MAX_MATCH_HISTORY_ENTRIES, Number.parseInt(url.searchParams.get("limit") || "250", 10) || 250)
     );
     const store = await readKvJsonSafe(env, KV_MATCH_HISTORY_KEY);
     const allMatches = Array.isArray(store?.matches) ? store.matches : [];
-    const filtered =
+    const byMode =
       modeFilter === "all"
         ? allMatches
         : allMatches.filter((m) => String(m?.mode || "").toLowerCase() === modeFilter);
+
+    const registry = modeFilter === "faceit" ? FACEIT_SEASONS : PREMIER_SEASONS;
+    const requestedSeason =
+      rawSeasonParam === "all" || !rawSeasonParam
+        ? "all"
+        : resolveRequestedSeasonParam(rawSeasonParam, registry);
+
+    const filtered =
+      requestedSeason === "all"
+        ? byMode
+        : byMode.filter((m) => {
+            const mMode = String(m?.mode || "").toLowerCase();
+            const targetReg = mMode === "faceit" ? FACEIT_SEASONS : PREMIER_SEASONS;
+            return resolveSeasonId(targetReg, m?.finishedAt) === requestedSeason;
+          });
+
+    const seasonMeta =
+      requestedSeason === "all" ? null : getSeasonById(registry, requestedSeason);
+    const isClosedSeason = Boolean(seasonMeta && seasonMeta.status === "closed");
 
     return jsonResponse(
       {
         hasData: Boolean(store && allMatches.length > 0),
         lastSyncedAt: store?.lastSyncedAt ?? null,
+        selectedSeason: requestedSeason,
         totalMatches: allMatches.length,
         filteredCount: filtered.length,
         matches: filtered.slice(0, limit),
@@ -1789,6 +2210,8 @@ async function handleMatchHistory(request, env) {
       {
         "Cache-Control": isRefresh
           ? "no-store"
+          : isClosedSeason
+          ? "public, max-age=86400, immutable"
           : "public, max-age=60, stale-while-revalidate=120",
       }
     );
@@ -1936,6 +2359,27 @@ async function runPollPremier(env, cronLabel = "*/5 * * * *", scheduledTime = Da
     }
   }
 
+  // One-time cold freeze for closed seasons (guarded by isolate Set + existing KV check)
+  let frozenSeasonWrites = 0;
+  if (Array.isArray(premResult?.history) && premResult.history.length > 0) {
+    frozenSeasonWrites += await maybeFreezeClosedSeasons(
+      env,
+      PREMIER_SEASONS,
+      KV_PREMIER_SEASON_PREFIX,
+      premResult.history,
+      getPremierEntrySeason
+    );
+  }
+  if (pollFaceitNow && faceitMatchesForSync.length > 0) {
+    frozenSeasonWrites += await maybeFreezeClosedSeasons(
+      env,
+      FACEIT_SEASONS,
+      KV_FACEIT_SEASON_PREFIX,
+      annotateFaceitSeasonBoundaries(faceitMatchesForSync),
+      getFaceitMatchSeason
+    );
+  }
+
   console.log(
     JSON.stringify({
       event: "poll-premier",
@@ -1947,7 +2391,12 @@ async function runPollPremier(env, cronLabel = "*/5 * * * *", scheduledTime = Da
       backfilledCount: premResult?.backfilledCount ?? 0,
       delta: premResult?.delta ?? null,
       historyCount: premResult?.historyCount ?? null,
-      kvWrites: (premResult?.kvWrites ?? 0) + (faceitWrote ? 1 : 0) + (matchWrote ? 1 : 0),
+      frozenSeasonWrites,
+      kvWrites:
+        (premResult?.kvWrites ?? 0) +
+        (faceitWrote ? 1 : 0) +
+        (matchWrote ? 1 : 0) +
+        frozenSeasonWrites,
     })
   );
 }
@@ -1960,6 +2409,7 @@ function hasOwn(obj, key) {
 
 function normalizeGameName(raw) {
   return String(raw || "")
+    .replace(/\s*\((?:xbox(?:\s+series\s+x\s*\|?\s*s|\s+one)?|ps[45]|playstation\s*[45]|pc|steam|windows|mac|linux|switch(?:\s*2)?)\)\s*$/i, "")
     .toLowerCase()
     .replace(/[™®©]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
@@ -2164,6 +2614,19 @@ async function handleDiscordAppIcon(request, env, ctx) {
     writeEdgeCache(res);
     return res;
   };
+
+  // Tier 0: Fast-path static overrides (zero upstream fetch, zero KV read/write)
+  if (appId && hasOwn(DISCORD_ICON_OVERRIDES_BY_ID, appId)) {
+    const ov = DISCORD_ICON_OVERRIDES_BY_ID[appId];
+    return makeRedirect(ov.id, ov.icon, "override-id");
+  }
+  if (normName && hasOwn(DISCORD_ICON_OVERRIDES_BY_NAME, normName)) {
+    const ovId = DISCORD_ICON_OVERRIDES_BY_NAME[normName];
+    if (hasOwn(DISCORD_ICON_OVERRIDES_BY_ID, ovId)) {
+      const ov = DISCORD_ICON_OVERRIDES_BY_ID[ovId];
+      return makeRedirect(ov.id, ov.icon, "override-name");
+    }
+  }
 
   let hadUpstreamError = false;
 

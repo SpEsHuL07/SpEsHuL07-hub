@@ -1447,6 +1447,11 @@
 
     let cachedFaceitMatches = [];
     let cachedFaceitMeta = { level: null, elo: null, fromArchive: false, profileUrl: 'https://www.faceit.com/en/players/SpEsHuL07' };
+    const faceitSeasonCache = new Map();
+    let faceitSeasonsList = [];
+    let selectedFaceitSeason = null;
+    let faceitActiveSeason = null;
+    let faceitLoadingSeason = false;
     const ELO_HISTORY_INITIAL_LIMIT = 5;
     let faceitLogExpanded = false;
     let cs2RefreshResetTimer = null;
@@ -2122,63 +2127,202 @@
         </div>`;
     }
 
-    function toggleFaceitLogExpanded() {
-      faceitLogExpanded = !faceitLogExpanded;
-      renderFaceitLog(cachedFaceitMatches);
+    function formatFaceitShortDate(iso) {
+      if (!iso) return '—';
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) return '—';
+      return new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
     }
 
-    function renderFaceitLog(list) {
+    function buildFaceitSeasonTabsHtml(seasons, activeKey) {
+      const list = Array.isArray(seasons) ? seasons : [];
+      const tabs = [
+        ...list.map(s => ({ id: s.id, label: s.shortLabel || String(s.id).toUpperCase(), title: s.label || s.id })),
+        { id: 'all', label: 'ALL', title: 'All archived FACEIT seasons' },
+      ];
+      if (tabs.length < 2) return '';
+      return `
+        <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="FACEIT season selector">
+          ${tabs.map(t => {
+            const isActive = t.id === activeKey;
+            const cls = isActive
+              ? 'bg-[#ff5500]/20 text-[#ff5500] border-[#ff5500]/45'
+              : 'bg-purple-50/60 dark:bg-[#110b24]/70 text-slate-500 dark:text-slate-400 border-purple-200/70 dark:border-violet-500/20 hover:border-[#ff5500]/50 hover:text-[#ff5500]';
+            return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" title="${escapeHtml(t.title)}" onclick="selectFaceitSeason('${escapeHtml(t.id)}')" class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-bold uppercase transition-colors ${cls}">${escapeHtml(t.label)}</button>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function seedFaceitSeasonBuckets(allMatches, metaInfo) {
+      faceitSeasonCache.clear();
+      const full = Array.isArray(allMatches) ? allMatches : [];
+      if (Array.isArray(metaInfo?.seasons) && metaInfo.seasons.length > 0) {
+        faceitSeasonsList = metaInfo.seasons;
+      }
+      if (metaInfo?.activeSeason) {
+        faceitActiveSeason = metaInfo.activeSeason;
+      }
+      faceitSeasonCache.set('all', { matches: full, status: 'all' });
+      for (const s of faceitSeasonsList) {
+        const bucket = full.filter(m => m && m.season === s.id);
+        // Only cache non-empty rolling buckets (closed seasons beyond rolling cap fetch from cold archive)
+        if (bucket.length > 0 || s.status === 'active') {
+          faceitSeasonCache.set(s.id, { matches: bucket, status: s.status });
+        }
+      }
+      if (!selectedFaceitSeason) {
+        const activeBucket = faceitActiveSeason ? faceitSeasonCache.get(faceitActiveSeason) : null;
+        if (activeBucket && activeBucket.matches.length > 0) {
+          selectedFaceitSeason = faceitActiveSeason;
+        } else {
+          selectedFaceitSeason = full.length > 0 ? 'all' : (faceitActiveSeason || 'all');
+        }
+      }
+    }
+
+    async function selectFaceitSeason(seasonId) {
+      const target = String(seasonId || 'all').toLowerCase();
+      selectedFaceitSeason = target;
+      faceitLogExpanded = false;
+
+      if (faceitSeasonCache.has(target)) {
+        renderFaceitLog(faceitSeasonCache.get(target).matches, target);
+        return;
+      }
+
+      faceitLoadingSeason = true;
+      renderFaceitLog([], target);
+      try {
+        const res = await fetch(`/api/faceit-history?limit=300&season=${encodeURIComponent(target)}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const matches = Array.isArray(data?.matches) ? data.matches : [];
+        if (Array.isArray(data?.seasons) && data.seasons.length > 0) {
+          faceitSeasonsList = data.seasons;
+        }
+        faceitSeasonCache.set(target, { matches, status: data?.seasonStatus || 'closed' });
+        if (selectedFaceitSeason === target) {
+          faceitLoadingSeason = false;
+          renderFaceitLog(matches, target);
+        }
+      } catch (err) {
+        faceitLoadingSeason = false;
+        const panel = document.getElementById('faceit-elo-panel');
+        if (panel) {
+          panel.innerHTML = `
+            <div class="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 font-mono text-xs text-rose-400">
+              Could not load FACEIT season (${escapeHtml(err.message)}).
+            </div>`;
+        }
+      }
+    }
+    window.selectFaceitSeason = selectFaceitSeason;
+
+    function toggleFaceitLogExpanded() {
+      faceitLogExpanded = !faceitLogExpanded;
+      const key = selectedFaceitSeason || 'all';
+      const list = faceitSeasonCache.has(key) ? faceitSeasonCache.get(key).matches : cachedFaceitMatches;
+      renderFaceitLog(list, key);
+    }
+
+    function renderFaceitLog(list, seasonOverride = null) {
       const panel = document.getElementById('faceit-elo-panel');
       if (!panel) return;
-      cachedFaceitMatches = Array.isArray(list) ? list : [];
+      const currentKey = seasonOverride || selectedFaceitSeason || (cachedFaceitMatches.length ? 'all' : (faceitActiveSeason || 'all'));
+      const activeSeasonObj = faceitSeasonsList.find(s => s.id === currentKey) || null;
+      const isArchivedSeason = Boolean(activeSeasonObj && activeSeasonObj.status === 'closed');
+      const tabsHtml = buildFaceitSeasonTabsHtml(faceitSeasonsList, currentKey);
+      const rangeNote = activeSeasonObj
+        ? `${formatFaceitShortDate(activeSeasonObj.startAt)} → ${activeSeasonObj.endAt ? formatFaceitShortDate(activeSeasonObj.endAt) : 'Now'}`
+        : '';
 
-      if (!cachedFaceitMatches.length) {
+      const scopedList = Array.isArray(list) ? list : [];
+      if (seasonOverride === null) {
+        cachedFaceitMatches = scopedList;
+      }
+
+      if (!scopedList.length) {
+        const liveEloNote = typeof cachedFaceitMeta.elo === 'number'
+          ? ` • Live Elo: ${cachedFaceitMeta.elo.toLocaleString('en-US')}`
+          : '';
         panel.innerHTML = `
-          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-2 shadow-sm shadow-purple-950/10">
-            <div class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</div>
-            <div class="font-mono text-[11px] text-slate-400">NO FACEIT HISTORY AVAILABLE</div>
+          <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3 shadow-sm shadow-purple-950/10">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</span>
+                ${isArchivedSeason ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 border border-slate-400/30 uppercase font-bold shrink-0">Season Archive</span>` : ''}
+              </div>
+              ${tabsHtml ? `<div class="flex items-center justify-between gap-2 flex-wrap">${tabsHtml}${rangeNote ? `<span class="font-mono text-[9px] text-slate-400">${escapeHtml(rangeNote)}</span>` : ''}</div>` : ''}
+            </div>
+            <div class="font-mono text-[11px] text-slate-400">
+              ${faceitLoadingSeason
+                ? 'LOADING SEASON ARCHIVE...'
+                : activeSeasonObj
+                ? `No ${escapeHtml(activeSeasonObj.shortLabel || currentKey.toUpperCase())} matches played yet${escapeHtml(liveEloNote)}.`
+                : 'NO FACEIT HISTORY AVAILABLE'}
+            </div>
           </div>`;
         return;
       }
 
-      const withComputedDelta = cachedFaceitMatches.map((r, i) => {
-        const prev = cachedFaceitMatches[i + 1];
-        const delta = (typeof r.eloDelta === 'number')
+      const withComputedDelta = scopedList.map((r, i) => {
+        const prev = scopedList[i + 1];
+        const sameSeason = !prev || !r.season || !prev.season || r.season === prev.season;
+        const isBoundary = Boolean(r.isSeasonStart) || !sameSeason;
+        const delta = isBoundary
+          ? null
+          : (typeof r.eloDelta === 'number')
           ? r.eloDelta
           : (prev && typeof r.elo === 'number' && typeof prev.elo === 'number' ? r.elo - prev.elo : null);
-        return { ...r, _delta: delta };
+        return { ...r, _delta: delta, _isBoundary: isBoundary };
       });
 
-      const currentElo = (typeof cachedFaceitMeta.elo === 'number')
-        ? cachedFaceitMeta.elo
-        : (withComputedDelta.find(r => typeof r.elo === 'number')?.elo ?? null);
+      const ratedChrono = [...withComputedDelta]
+        .filter(r => typeof r.elo === 'number' && Number.isFinite(r.elo) && r.elo > 0)
+        .reverse();
+      const seasonStartElo = ratedChrono.length ? ratedChrono[0].elo : null;
+      const seasonEndElo = ratedChrono.length ? ratedChrono[ratedChrono.length - 1].elo : null;
 
-      const eloValues = withComputedDelta.map(r => r.elo).filter(v => typeof v === 'number' && Number.isFinite(v));
-      if (typeof currentElo === 'number' && !eloValues.includes(currentElo)) eloValues.push(currentElo);
+      const currentElo = isArchivedSeason
+        ? seasonEndElo
+        : ((typeof cachedFaceitMeta.elo === 'number') ? cachedFaceitMeta.elo : seasonEndElo);
+
+      const eloValues = ratedChrono.map(r => r.elo);
+      if (!isArchivedSeason && typeof currentElo === 'number' && !eloValues.includes(currentElo)) eloValues.push(currentElo);
       const peakElo = eloValues.length ? Math.max(...eloValues) : null;
       const lowElo = eloValues.length ? Math.min(...eloValues) : null;
 
       const lastFive = withComputedDelta.slice(0, 5);
       const lastFiveDeltas = lastFive.map(r => r._delta).filter(v => typeof v === 'number' && Number.isFinite(v));
-      const fiveGameNetDelta = (typeof withComputedDelta[0]?.elo === 'number' && typeof withComputedDelta[5]?.elo === 'number')
-        ? withComputedDelta[0].elo - withComputedDelta[5].elo
-        : (lastFiveDeltas.length ? lastFiveDeltas.reduce((sum, v) => sum + v, 0) : null);
+      const fiveGameNetDelta = lastFiveDeltas.length ? lastFiveDeltas.reduce((sum, v) => sum + v, 0) : null;
+      const seasonNetDelta = (seasonStartElo !== null && seasonEndElo !== null && ratedChrono.length >= 2)
+        ? seasonEndElo - seasonStartElo
+        : null;
 
+      const winsAll = withComputedDelta.filter(r => r.outcome === 'W').length;
+      const lossesAll = withComputedDelta.filter(r => r.outcome === 'L').length;
       const wins5 = lastFive.filter(r => r.outcome === 'W').length;
       const losses5 = lastFive.filter(r => r.outcome === 'L').length;
       const wl5Text = (wins5 || losses5) ? `${wins5}W-${losses5}L` : '—';
+      const wlAllText = (winsAll || lossesAll) ? `${winsAll}W-${lossesAll}L` : '—';
 
-      const lastDelta = formatSignedDelta(withComputedDelta[0]?._delta ?? null);
+      const lastDelta = withComputedDelta[0]?._isBoundary
+        ? { text: 'Soft Reset', cls: 'text-amber-400' }
+        : formatSignedDelta(withComputedDelta[0]?._delta ?? null);
       const net5Delta = formatSignedDelta(fiveGameNetDelta);
-      const lvlBadge = cachedFaceitMeta.fromArchive
+      const netSeasonDelta = formatSignedDelta(seasonNetDelta);
+
+      const lvlBadge = isArchivedSeason
+        ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-500/15 text-slate-300 border border-slate-400/30 uppercase font-bold shrink-0">Season Archive</span>`
+        : cachedFaceitMeta.fromArchive
         ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold shrink-0">Archive${cachedFaceitMeta.level ? ` • L${escapeHtml(cachedFaceitMeta.level)}` : ''}</span>`
         : cachedFaceitMeta.level
         ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">LVL ${escapeHtml(cachedFaceitMeta.level)}</span>`
         : `<span class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30 uppercase font-bold shrink-0">Live • API</span>`;
 
-      const chartPoints = [...withComputedDelta]
-        .filter(r => typeof r.elo === 'number' && Number.isFinite(r.elo))
-        .reverse()
+      const chartPoints = ratedChrono
         .slice(-60)
         .map(r => ({ elo: r.elo, delta: r._delta, map: r.map }));
 
@@ -2188,10 +2332,15 @@
         : withComputedDelta.slice(0, ELO_HISTORY_INITIAL_LIMIT);
 
       const rowsHtml = visibleRows.map(r => {
-        const dt = formatSignedDelta(r._delta);
+        const dt = r._isBoundary
+          ? { text: 'RESET', cls: 'text-amber-400' }
+          : formatSignedDelta(r._delta);
         const iconUrl = getCS2MapIconUrl(r.map);
         const iconHtml = iconUrl
           ? `<img src="${iconUrl}" alt="" loading="lazy" onerror="this.style.display='none'" class="w-4 h-4 object-contain shrink-0">`
+          : '';
+        const resetChip = r._isBoundary
+          ? ` <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase font-bold">Soft Reset</span>`
           : '';
         const kd = (typeof r.kills === 'number' && typeof r.deaths === 'number') ? `${r.kills}/${r.deaths}` : '';
         const when = r.finishedAt ? formatRelativeTime(r.finishedAt) : '';
@@ -2202,7 +2351,7 @@
             <div class="flex items-center gap-2 min-w-0">
               ${iconHtml}
               <div class="min-w-0">
-                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${escapeHtml(formatMapName(r.map))}${r.score ? ` <span class="text-slate-400 font-normal">• ${escapeHtml(r.score)}</span>` : ''}</div>
+                <div class="text-slate-700 dark:text-slate-200 font-semibold truncate">${escapeHtml(formatMapName(r.map))}${r.score ? ` <span class="text-slate-400 font-normal">• ${escapeHtml(r.score)}</span>` : ''}${resetChip}</div>
                 <div class="text-[10px] text-slate-400 truncate">${escapeHtml(subline)}</div>
               </div>
             </div>
@@ -2217,27 +2366,23 @@
         ? `<button type="button" onclick="toggleFaceitLogExpanded()" class="mt-2 w-full py-2 rounded-xl border border-purple-200/80 dark:border-violet-500/25 bg-purple-50/70 dark:bg-[#110b24]/75 hover:border-[#ff5500]/50 hover:bg-[#ff5500]/10 font-mono text-[11px] font-bold uppercase tracking-wider text-[#ff5500] transition-colors duration-200">${faceitLogExpanded ? 'SHOW LESS ↑' : `VIEW MORE (${hiddenCount} MORE) ↓`}</button>`
         : '';
 
-      panel.innerHTML = `
-        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</span>
-            ${lvlBadge}
-          </div>
-
-          <div class="flex items-end justify-between gap-2">
-            <div class="min-w-0">
-              <div class="font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#ff5500] leading-none">
-                ${typeof currentElo === 'number' ? currentElo.toLocaleString('en-US') : '—'}
-              </div>
-              <div class="font-mono text-xs font-bold mt-1 ${lastDelta.cls}">${lastDelta.text}${lastDelta.text !== '—' ? ' last' : ''}</div>
+      const statsGridHtml = isArchivedSeason
+        ? `
+          <div class="grid grid-cols-3 gap-2 font-mono text-xs">
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">Net Δ</div>
+              <div class="font-bold ${netSeasonDelta.cls}">${netSeasonDelta.text}</div>
             </div>
-            <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
-              <div>Last: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(withComputedDelta[0]?.finishedAt ? formatRelativeTime(withComputedDelta[0].finishedAt) : '—')}</span></div>
-              <div>Peak: <span class="text-[#ff5500] font-bold">${peakElo !== null ? peakElo.toLocaleString('en-US') : '—'}</span></div>
-              <div>Games: <span class="text-slate-800 dark:text-slate-200">${withComputedDelta.length}</span></div>
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">W-L</div>
+              <div class="font-bold text-slate-800 dark:text-slate-200">${wlAllText}</div>
             </div>
-          </div>
-
+            <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
+              <div class="text-[10px] text-slate-400 uppercase">Start</div>
+              <div class="font-bold text-slate-800 dark:text-slate-200">${seasonStartElo !== null ? seasonStartElo.toLocaleString('en-US') : '—'}</div>
+            </div>
+          </div>`
+        : `
           <div class="grid grid-cols-3 gap-2 font-mono text-xs">
             <div class="rounded-xl bg-purple-50/70 dark:bg-[#110b24]/85 border border-purple-200/70 dark:border-violet-500/20 px-2.5 py-2">
               <div class="text-[10px] text-slate-400 uppercase">5G Δ</div>
@@ -2251,7 +2396,33 @@
               <div class="text-[10px] text-slate-400 uppercase">Low</div>
               <div class="font-bold text-slate-800 dark:text-slate-200">${lowElo !== null ? lowElo.toLocaleString('en-US') : '—'}</div>
             </div>
+          </div>`;
+
+      panel.innerHTML = `
+        <div class="rounded-2xl border border-purple-200/80 dark:border-violet-500/25 bg-white/80 dark:bg-[#191132]/85 p-5 space-y-3.5 shadow-sm shadow-purple-950/10">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-bold uppercase tracking-widest text-[#ff5500]">// FACEIT Elo History</span>
+              ${lvlBadge}
+            </div>
+            ${tabsHtml ? `<div class="flex items-center justify-between gap-2 flex-wrap">${tabsHtml}${rangeNote ? `<span class="font-mono text-[9px] text-slate-400">${escapeHtml(rangeNote)}</span>` : ''}</div>` : ''}
           </div>
+
+          <div class="flex items-end justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-mono text-2xl sm:text-3xl font-black tracking-tight text-[#ff5500] leading-none">
+                ${typeof currentElo === 'number' ? currentElo.toLocaleString('en-US') : '—'}
+              </div>
+              <div class="font-mono text-xs font-bold mt-1 ${lastDelta.cls}">${lastDelta.text}${lastDelta.text !== '—' && lastDelta.text !== 'Soft Reset' ? ' last' : ''}</div>
+            </div>
+            <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 space-y-0.5 shrink-0">
+              <div>Last: <span class="text-slate-800 dark:text-slate-200">${escapeHtml(withComputedDelta[0]?.finishedAt ? formatRelativeTime(withComputedDelta[0].finishedAt) : '—')}</span></div>
+              <div>Peak: <span class="text-[#ff5500] font-bold">${peakElo !== null ? peakElo.toLocaleString('en-US') : '—'}</span></div>
+              <div>Games: <span class="text-slate-800 dark:text-slate-200">${withComputedDelta.length}</span></div>
+            </div>
+          </div>
+
+          ${statsGridHtml}
 
           ${buildFaceitSparklineSvg(chartPoints, '#ff5500')}
 
@@ -2358,8 +2529,18 @@
         }
 
         const latestMatchPremier = cachedLeetifyMatches.find(m => m.mode === 'premier' && typeof m.rating === 'number' && m.rating >= 1000)?.rating ?? null;
-        applyPremierBadge(data.premierRating ?? latestMatchPremier ?? currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
-        renderFaceitLog(data.faceitMatches || []);
+        if (data.premierHistory?.rankStatus === 'calibrating' && !data.premierRating) {
+          applyPremierBadge('CALIBRATING');
+        } else {
+          applyPremierBadge(data.premierRating ?? latestMatchPremier ?? currentHubData?.premierFallback ?? DEFAULT_PREMIER_RATING);
+        }
+        cachedFaceitMatches = Array.isArray(data.faceitMatches) ? data.faceitMatches : [];
+        seedFaceitSeasonBuckets(cachedFaceitMatches, data.faceitHistoryMeta || null);
+        const faceitDisplayKey = selectedFaceitSeason || 'all';
+        const faceitDisplayList = faceitSeasonCache.has(faceitDisplayKey)
+          ? faceitSeasonCache.get(faceitDisplayKey).matches
+          : cachedFaceitMatches;
+        renderFaceitLog(faceitDisplayList, faceitDisplayKey);
 
         if (data.premierHistory && typeof window.applyPremierHistoryData === 'function') {
           window.applyPremierHistoryData(data.premierHistory);
